@@ -1,0 +1,852 @@
+/* 印尼語學習站 — shared helpers: nav, storage, Neural Web Audio speech, SRS, matching board, Fish Burger cloud sync. */
+(function () {
+  const J = (window.J = {});
+  J.$ = (s, r) => (r || document).querySelector(s);
+  J.$$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  J.esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  J.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  J.sample = (a, n) => J.shuffle(a).slice(0, n);
+  J.load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  J.save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  J.data = name => fetch("data/" + name + ".json").then(r => { if (!r.ok) throw new Error(name); return r.json(); });
+  J.short = m => { const p = String(m).split(/[；;，,、／]/).map(s => s.trim()).filter(Boolean); let s = p.slice(0, 2).join("、"); if (s.length > 22) s = p[0]; return s.length > 26 ? s.slice(0, 25) + "…" : s; };
+  J.zkey = z => String(z || "").replace(/（[^）]*）/g, "").replace(/[、；／].*$/, "").trim();
+  J.key = w => String(typeof w === "string" ? w : w.e).trim().toLowerCase();
+  J.today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  J.EXAM_FINAL = "2026-12-24";
+  J.TARGET_DATE = "2027-03-28";
+  J.daysTo = iso => Math.ceil((new Date(iso + "T00:00:00") - new Date(J.today() + "T00:00:00")) / 864e5);
+
+  /* 數字轉印尼語（0 ~ 1,000,000+） */
+  const DIGITS = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan"];
+  J.idn = function idn(n) {
+    if (n < 10) return DIGITS[n];
+    if (n === 10) return "sepuluh";
+    if (n === 11) return "sebelas";
+    if (n < 20) return DIGITS[n - 10] + " belas";
+    const join = (a, b) => (b ? a + " " + idn(b) : a);
+    if (n < 100) return join(DIGITS[Math.floor(n / 10)] + " puluh", n % 10);
+    if (n < 1000) { const h = Math.floor(n / 100); return join(h === 1 ? "seratus" : DIGITS[h] + " ratus", n % 100); }
+    if (n < 1e6) { const t = Math.floor(n / 1000); return join(t === 1 ? "seribu" : idn(t) + " ribu", n % 1000); }
+    const m = Math.floor(n / 1e6);
+    return join(m === 1 ? "sejuta" : idn(m) + " juta", n % 1e6);
+  };
+
+  /* 錯字本（單字＋文法，含時間戳記供跨裝置雲端合併） */
+  const WK = "indo.wrong.v1";
+  const GWK = "indo.gwrong.v1";
+  const PK = "indo.plan.done.v1";
+  function readWrongRaw(key) { return J.load(key, {}); }
+  function activeWrong(key) {
+    const raw = readWrongRaw(key), out = {};
+    for (const k in raw) if (raw[k] && (Number(raw[k].c) || 0) > 0) out[k] = raw[k];
+    return out;
+  }
+  function mergeWrongStore(key, remote) {
+    if (!remote || typeof remote !== "object") return false;
+    const raw = readWrongRaw(key); let changed = false;
+    for (const k in remote) {
+      const r = remote[k]; if (!r || typeof r !== "object") continue;
+      const cur = raw[k];
+      const ru = Number(r.u) || 0, cu = Number(cur && cur.u) || 0;
+      if (!cur || ru > cu || (ru === cu && (Number(r.c) || 0) > (Number(cur.c) || 0))) {
+        if (JSON.stringify(cur || null) !== JSON.stringify(r)) { raw[k] = r; changed = true; }
+      }
+    }
+    if (changed) J.save(key, raw);
+    return changed;
+  }
+  J.wrong = () => activeWrong(WK);
+  J.wrongRaw = () => readWrongRaw(WK);
+  J.markWrong = w => {
+    const b = readWrongRaw(WK), k = J.key(w), prev = Number(b[k] && b[k].c) || 0;
+    b[k] = { e: w.e || String(w), r: w.pos || "", m: w.m || "", l: w.l || "", c: prev + 1, u: Date.now() };
+    J.save(WK, b);
+  };
+  J.markRight = w => {
+    const b = readWrongRaw(WK), k = J.key(w);
+    if (!b[k] || (Number(b[k].c) || 0) <= 0) return;
+    b[k] = { ...b[k], c: Math.max(0, (Number(b[k].c) || 0) - 1), u: Date.now() };
+    J.save(WK, b);
+  };
+
+  J.gwrong = () => activeWrong(GWK);
+  J.gwrongRaw = () => readWrongRaw(GWK);
+  J.markGramWrong = g => {
+    if (!g || !g.id) return;
+    const b = readWrongRaw(GWK), k = g.id, prev = Number(b[k] && b[k].c) || 0;
+    b[k] = { e: g.p || g.id, r: g.id, m: g.m || "", l: g.l || "", c: prev + 1, u: Date.now() };
+    J.save(GWK, b);
+  };
+  J.markGramRight = g => {
+    if (!g || !g.id) return;
+    const b = readWrongRaw(GWK), k = g.id;
+    if (!b[k] || (Number(b[k].c) || 0) <= 0) return;
+    b[k] = { ...b[k], c: Math.max(0, (Number(b[k].c) || 0) - 1), u: Date.now() };
+    J.save(GWK, b);
+  };
+
+  /* 16 週計畫打勾（支援雲端合併） */
+  J.planDoneRaw = () => J.load(PK, {});
+  J.planDone = () => {
+    const raw = J.planDoneRaw(), out = {};
+    for (const k in raw) {
+      const x = raw[k];
+      if (x && typeof x === "object" ? x.v : x) out[k] = 1;
+    }
+    return out;
+  };
+  J.setPlanWeek = (week, checked) => {
+    const raw = J.planDoneRaw();
+    raw[String(week)] = { v: checked ? 1 : 0, u: Date.now() };
+    J.save(PK, raw);
+  };
+  function mergePlanStore(remote) {
+    if (!remote || typeof remote !== "object") return false;
+    const raw = J.planDoneRaw(); let changed = false;
+    const norm = x => (x && typeof x === "object") ? { v: x.v ? 1 : 0, u: Number(x.u) || 0 } : { v: x ? 1 : 0, u: 0 };
+    for (const k in remote) {
+      const r = norm(remote[k]), c = norm(raw[k]);
+      if (!raw[k] || r.u > c.u || (r.u === c.u && r.v > c.v)) {
+        if (c.v !== r.v || c.u !== r.u) { raw[k] = r; changed = true; }
+      }
+    }
+    if (changed) J.save(PK, raw);
+    return changed;
+  }
+
+  /* 七次間隔複習：單字 + 文法雙軌 SRS */
+  J.srs = window.SRS ? SRS.create("indo") : null;
+  J.gsrs = window.SRS ? SRS.create("indo.g") : null;
+  J.srsRecord = (w, ok) => (J.srs ? J.srs.record(J.key(w), ok, { e: w.e, m: w.m, pos: w.pos || "", l: w.l || "" }) : null);
+  J.gsrsRecord = (g, ok) => (J.gsrs && g && g.id ? J.gsrs.record(g.id, ok, { id: g.id, p: g.p || g.id, m: g.m || "", l: g.l || "" }) : null);
+  J.srsMsg = res => ({
+    learned: "第一次答對，算背過了！明天第 1 次複習",
+    review: "完成一輪複習",
+    graduate: "7 次複習完成，移到「溫故知新」",
+    miss: "到期答錯：這次不算，明天再考"
+  }[res] || "");
+
+  J.srsPrompt = () => {
+    if (!J.srs && !J.gsrs) return;
+    const vn = J.srs ? J.srs.counts().due : 0;
+    const gn = J.gsrs ? J.gsrs.counts().due : 0;
+    if (!vn && !gn) return;
+    if (location.pathname.endsWith("vocab.html") && location.hash === "#due") return;
+    if (location.pathname.endsWith("grammar.html") && location.hash === "#due") return;
+    try { if (sessionStorage.getItem("indo.srs.prompted") === J.today()) return; sessionStorage.setItem("indo.srs.prompted", J.today()); } catch (e) {}
+    const parts = [];
+    if (vn) parts.push(`${vn} 個單字`);
+    if (gn) parts.push(`${gn} 條文法`);
+    const d = document.createElement("div"); d.className = "srs-pop"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "今日複習");
+    d.innerHTML = `<div class="srs-card"><b>今天有 ${parts.join("、")}要複習</b><p>背過的內容會在第 1、2、3、7、14、21、30 天各複習一次，完成 7 次就移到「溫故知新」。</p>
+    <div class="btns">${vn ? `<a class="btn p" href="vocab.html#due">單字複習 (${vn})</a>` : ""}${gn ? `<a class="btn ${vn ? "" : "p"}" href="grammar.html#due">文法複習 (${gn})</a>` : ""}<button type="button" class="btn" data-x>稍後</button></div></div>`;
+    d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-x]")) d.remove(); });
+    document.body.appendChild(d);
+  };
+
+  /* ---------- 零延遲 Web Audio API 印尼語神經語音引擎 ---------- */
+  let voiceOn = J.load("indo.voice", true), idVoice = null;
+  const pickVoice = () => { try { const v = speechSynthesis.getVoices(); idVoice = v.find(x => /^id|^in[-_]/i.test(x.lang)) || null; } catch (e) {} };
+  if (window.speechSynthesis) { pickVoice(); try { speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) {} }
+  J.hasIdVoice = () => !!idVoice;
+
+  const plain = s => String(s || "").replace(/\s*[\/＝=]\s*/g, ", ").replace(/[()]/g, "").replace(/^-/, "").trim().replace(/\s+/g, " ");
+  const audioPacks = {}, bufs = new Map(), decPending = new Map();
+  let audioCtx = null, activeNodes = [], playSeq = 0, packsReady = false, packsPromise = null;
+  const extAudioStoppers = [];
+  J.registerAudioStopper = fn => { if (typeof fn === "function") extAudioStoppers.push(fn); };
+
+  function getCtx() {
+    if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function stopAudio(skipExt) {
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    if (!skipExt) extAudioStoppers.forEach(fn => { try { fn(); } catch (e) {} });
+    activeNodes.forEach(({ src, gain }) => {
+      try {
+        if (audioCtx && gain) {
+          const t = audioCtx.currentTime;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setValueAtTime(gain.gain.value, t);
+          gain.gain.linearRampToValueAtTime(0, t + 0.012);
+          src.stop(t + 0.016);
+        } else src.stop();
+      } catch (e) {}
+    });
+    activeNodes = [];
+  }
+  J.stopAudio = stopAudio;
+
+  function preloadAudio() {
+    if (packsPromise) return packsPromise;
+    packsPromise = Promise.all(["words", "sents"].map(n => fetch("audio/" + n + ".json").then(r => (r.ok ? r.json() : {})).catch(() => ({}))))
+      .then(([w, s]) => {
+        Object.assign(audioPacks, w, s);
+        packsReady = Object.keys(audioPacks).length > 0;
+        return audioPacks;
+      });
+    return packsPromise;
+  }
+  J.preloadAudio = preloadAudio;
+  J.audioReady = () => packsReady;
+
+  function b64ToAb(b64) {
+    const bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8.buffer;
+  }
+  function decodeKey(k) {
+    if (bufs.has(k)) return Promise.resolve(bufs.get(k));
+    if (decPending.has(k)) return decPending.get(k);
+    const b64 = audioPacks[k]; if (!b64) return Promise.resolve(null);
+    const ctx = getCtx(); if (!ctx) return Promise.resolve(null);
+    const pr = ctx.decodeAudioData(b64ToAb(b64)).then(buf => { bufs.set(k, buf); decPending.delete(k); return buf; }).catch(() => { decPending.delete(k); return null; });
+    decPending.set(k, pr);
+    return pr;
+  }
+  function splitChunks(k) {
+    const toks = k.split(/\s+/).filter(Boolean), out = [];
+    for (let i = 0; i < toks.length;) {
+      let hit = null;
+      for (let n = Math.min(3, toks.length - i); n >= 1; n--) {
+        const sub = toks.slice(i, i + n).join(" ");
+        if (audioPacks[sub]) { hit = [sub, n]; break; }
+      }
+      if (!hit) return null;
+      out.push(hit[0]); i += hit[1];
+    }
+    return out.length ? out : null;
+  }
+  function playBufs(list, rate, mySeq) {
+    if (mySeq !== playSeq || !list.length) return;
+    const ctx = getCtx(); if (!ctx) return;
+    stopAudio();
+    const spd = rate && rate < 0.85 ? 0.78 : 1.0;
+    let t = ctx.currentTime + 0.004;
+    list.forEach((buf, idx) => {
+      const src = ctx.createBufferSource(), gain = ctx.createGain();
+      src.buffer = buf; src.playbackRate.value = spd;
+      const trimStart = buf.duration > 0.25 ? 0.032 : 0;
+      const playDur = Math.max(0.05, (buf.duration - trimStart) / spd);
+      gain.gain.setValueAtTime(1, t);
+      src.connect(gain); gain.connect(ctx.destination);
+      src.start(t, trimStart);
+      activeNodes.push({ src, gain });
+      t += Math.max(0.08, playDur - (idx < list.length - 1 ? (spd < 1 ? 0.02 : 0.085) : 0));
+    });
+  }
+
+  J.speak = (text, rate) => {
+    if (!voiceOn || !window.speechSynthesis || !text) return;
+    if (!idVoice) pickVoice();
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(plain(text));
+      u.lang = "id-ID";
+      if (idVoice) u.voice = idVoice;
+      u.rate = rate || 0.9;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  };
+
+  J.say = async (text, rate) => {
+    if (!voiceOn || !text) return;
+    const mySeq = ++playSeq;
+    stopAudio();
+    const raw = plain(text); if (!raw) return;
+    const parts = raw.includes("...") ? raw.split("...").map(s => s.trim()).filter(Boolean) : [raw];
+    const ctx = getCtx();
+    if (ctx) {
+      if (!packsReady) await preloadAudio();
+      if (mySeq !== playSeq) return;
+      const keys = []; let allOk = true;
+      for (const p of parts) {
+        const k = p.toLowerCase();
+        const kNoPunct = k.replace(/[?!.,]+$/g, "");
+        if (audioPacks[k]) keys.push(k);
+        else if (audioPacks[kNoPunct]) keys.push(kNoPunct);
+        else {
+          const ch = splitChunks(kNoPunct);
+          if (ch) keys.push(...ch);
+          else { allOk = false; break; }
+        }
+      }
+      if (allOk && keys.length) {
+        if (keys.every(k => bufs.has(k))) { playBufs(keys.map(k => bufs.get(k)), rate, mySeq); return; }
+        const decoded = (await Promise.all(keys.map(k => decodeKey(k)))).filter(Boolean);
+        if (decoded.length === keys.length) { playBufs(decoded, rate, mySeq); return; }
+      }
+    }
+    if (mySeq === playSeq) J.speak(raw, rate);
+  };
+  J.sayWord = (w, rate) => J.say(typeof w === "string" ? w : w.e, rate);
+
+  const unlock = () => { getCtx(); preloadAudio(); document.removeEventListener("pointerdown", unlock); };
+  document.addEventListener("pointerdown", unlock, { passive: true });
+  preloadAudio();
+
+  J.toast = msg => {
+    let t = document.getElementById("j-toast");
+    if (!t) { t = document.createElement("div"); t.id = "j-toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3600);
+  };
+  const SLOW = 0.65;
+  J.tapRate = el => { const now = Date.now(), slow = el._tap && now - el._tap < 350; el._tap = slow ? 0 : now; return slow ? SLOW : undefined; };
+  J.icon = {
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>'
+  };
+  J.mic = (text, label) => `<button type="button" class="mic" data-say="${J.esc(text)}" aria-label="${J.esc(label || "播放發音")}（點兩下慢速）" title="點一下播放・點兩下慢速">${J.icon.mic}</button>`;
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".mic[data-say]");
+    if (!b) return;
+    e.stopPropagation();
+    J.say(b.dataset.say, J.tapRate(b));
+  }, true);
+
+  J.voiceBtn = el => {
+    const set = () => { el.textContent = "發音：" + (voiceOn ? "開" : "關"); el.setAttribute("aria-pressed", voiceOn); };
+    set();
+    el.addEventListener("click", () => { voiceOn = !voiceOn; J.save("indo.voice", voiceOn); set(); if (!voiceOn) { ++playSeq; stopAudio(); } });
+  };
+
+  /* nav */
+  J.nav = active => {
+    const items = [["index.html", "首頁"], ["vocab.html", "單字"], ["grammar.html", "文法"], ["practice.html", "聽力與排序"], ["plan.html", "計畫"]];
+    const el = document.createElement("header"); el.className = "top";
+    el.innerHTML = `<a class="brand" href="index.html"><span class="seal">印</span><span>印尼語學習站</span></a>
+    <nav class="nav" aria-label="主選單">${items.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
+    const wrap = document.querySelector(".wrap");
+    wrap.prepend(el);
+    if (J.fish && J.fish.mount) J.fish.mount(el);
+    setTimeout(J.srsPrompt, 400);
+  };
+
+  /* segmented control helper */
+  J.seg = (el, items, cur, onPick) => {
+    el.innerHTML = items.map(([v, t]) => `<button type="button" data-v="${J.esc(v)}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join("");
+    el.onclick = e => { const b = e.target.closest("button"); if (!b) return; J.$$("button", el).forEach(x => x.setAttribute("aria-pressed", x === b)); onPick(b.dataset.v); };
+  };
+
+  /* single-choice question renderer */
+  J.mcq = cfg => {
+    const { box } = cfg; let done = false;
+    box.innerHTML = `<div class="prompt">${cfg.promptHTML}</div>
+      <div class="opts ${cfg.long ? "long" : ""}" role="group" aria-label="選項">${cfg.options.map((o, i) => `<button type="button" class="opt ${cfg.idw ? "idw" : ""}" data-i="${i}"><kbd>${i + 1}</kbd><span>${o}</span></button>`).join("")}</div>
+      <div class="fb" hidden aria-live="polite"></div>`;
+    const fb = J.$(".fb", box);
+    const choose = i => {
+      if (done) return;
+      done = true;
+      const ok = i === cfg.answer;
+      J.$$(".opt", box).forEach((b, k) => { b.disabled = true; if (k === cfg.answer) b.classList.add("ok"); else if (k === i) b.classList.add("bad"); });
+      fb.hidden = false; fb.className = "fb " + (ok ? "ok" : "bad"); fb.innerHTML = cfg.feedback(ok);
+      cfg.onAnswer && cfg.onAnswer(ok, i);
+    };
+    J.$(".opts", box).addEventListener("click", e => { const b = e.target.closest(".opt"); if (b) choose(+b.dataset.i); });
+    return { choose, get done() { return done; } };
+  };
+
+  J.keys = (getQ, next) => document.addEventListener("keydown", e => {
+    if (e.target.matches("input,select,textarea")) return;
+    const q = getQ(); if (!q) return;
+    if (/^[1-4]$/.test(e.key) && !q.done) q.choose(+e.key - 1);
+    else if ((e.key === "Enter" || e.key === "ArrowRight") && q.done) { e.preventDefault(); next(); }
+  });
+
+  /* matching board */
+  J.match = (root, pairs, opt) => {
+    opt = opt || {};
+    root.innerHTML = `<div class="heads"><div>${opt.lh || "印尼語"}</div><div></div><div>${opt.rh || "中文意思"}</div></div>
+      <div class="board"><svg class="lines" aria-hidden="true"></svg><div class="col l"></div><div class="col r"></div></div>
+      <div class="win" hidden><p></p><div class="btns"><button type="button" class="btn p" data-a="next">${opt.nextLabel || "再來一組"}</button><button type="button" class="btn" data-a="again">這組再玩一次</button></div></div>`;
+    const board = J.$(".board", root), L = J.$(".l", root), R = J.$(".r", root), svg = J.$("svg", root), win = J.$(".win", root);
+    let sel = null, matched = {}, miss = 0, flash = null;
+    const ix = pairs.map((_, k) => k); let o;
+    do { o = J.shuffle(ix); } while (ix.length > 1 && o.every((v, i) => v === ix[i]));
+    L.innerHTML = pairs.map((p, k) => `<button type="button" class="mc ${opt.lid === false ? "" : "idw"}" data-s="l" data-i="${k}">${p.l}</button>`).join("");
+    R.innerHTML = o.map(k => `<button type="button" class="mc ${opt.rid ? "idw" : ""}" data-s="r" data-i="${k}">${pairs[k].r}</button>`).join("");
+    const pt = (el, side) => { const b = board.getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: (side === "l" ? r.right : r.left) - b.left, y: r.top + r.height / 2 - b.top }; };
+    const draw = () => {
+      let h = "";
+      for (const i in matched) {
+        const a = J.$(`[data-i="${i}"]`, L), b = J.$(`[data-i="${i}"]`, R);
+        if (!a || !b) continue;
+        const p = pt(a, "l"), q = pt(b, "r"), m = (p.x + q.x) / 2;
+        h += `<path d="M${p.x} ${p.y} C${m} ${p.y} ${m} ${q.y} ${q.x} ${q.y}" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round"/>`;
+      }
+      if (flash) {
+        const p = pt(flash[0], "l"), q = pt(flash[1], "r");
+        h += `<path d="M${p.x} ${p.y} L${q.x} ${q.y}" fill="none" stroke="var(--bad)" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round"/>`;
+      }
+      svg.innerHTML = h;
+    };
+    if (window.ResizeObserver) new ResizeObserver(draw).observe(board);
+    board.addEventListener("click", e => {
+      const c = e.target.closest(".mc"); if (!c) return;
+      opt.onCardClick && opt.onCardClick(pairs[+c.dataset.i], c.dataset.s);
+      if (c.classList.contains("ok")) return;
+      if (!sel || sel.dataset.s === c.dataset.s) {
+        if (sel) sel.classList.remove("sel");
+        if (sel === c) { sel = null; return; }
+        sel = c; c.classList.add("sel"); return;
+      }
+      const a = sel.dataset.s === "l" ? sel : c, b = sel.dataset.s === "l" ? c : sel;
+      sel.classList.remove("sel"); sel = null;
+      const p = pairs[+a.dataset.i];
+      if (a.dataset.i === b.dataset.i) {
+        a.classList.add("ok"); b.classList.add("ok"); matched[a.dataset.i] = 1; draw();
+        opt.onMatch && opt.onMatch(p, true, c.dataset.s);
+        if (Object.keys(matched).length === pairs.length) {
+          J.$("p", win).textContent = miss ? `完成！這組連錯 ${miss} 次。` : "全對，一次都沒連錯！";
+          win.hidden = false;
+          opt.onDone && opt.onDone(miss);
+        }
+      } else {
+        miss++;
+        opt.onMatch && opt.onMatch(p, false, pairs[+b.dataset.i]);
+        a.classList.add("bad"); b.classList.add("bad"); flash = [a, b]; draw();
+        setTimeout(() => { a.classList.remove("bad"); b.classList.remove("bad"); flash = null; draw(); }, 650);
+      }
+    });
+    win.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.a === "next") opt.next();
+      else { const m2 = J.match(root, pairs, opt); opt.again && opt.again(m2); }
+    });
+    return { reveal() { pairs.forEach((_, k) => { matched[k] = 1; }); J.$$(".mc", root).forEach(c => c.classList.add("ok")); draw(); }, redraw: draw };
+  };
+
+  /* ---------- 魚堡（印尼堡）自動同步橋接＋雲端 SRS ---------- */
+  const FISH_ENDPOINT = "https://pcarafriddjfkzkxrvhw.supabase.co/functions/v1/indo-sync";
+  const FISH_ANON = "sb_publishable_pAtFJy33FOU21E3jnNAKOA_Oj1QmaUo";
+  const FISH_APP = "https://goldeeeefish.vercel.app";
+  const FK_CFG = "indo.fish.v1";
+  const FK_DAY = "indo.daily.v1";
+
+  function loadDaily() {
+    const all = J.load(FK_DAY, {});
+    const t = J.today();
+    if (!all[t]) {
+      all[t] = {
+        matchGroups: 0, matchPairs: 0, matchMiss: 0,
+        orderCount: 0, orderCorrect: 0,
+        numCount: 0, numCorrect: 0,
+        vocab: 0, vocabCorrect: 0,
+        grammar: 0, grammarCorrect: 0,
+        planWeeks: [], studiedWords: [], studiedGram: []
+      };
+    }
+    return { all, t, cur: all[t] };
+  }
+  function saveDaily(all) {
+    const keys = Object.keys(all).sort().slice(-30);
+    const slim = {}; keys.forEach(k => { slim[k] = all[k]; });
+    J.save(FK_DAY, slim);
+  }
+  function fishToast(msg) {
+    let el = document.querySelector(".fish-toast");
+    if (!el) { el = document.createElement("div"); el.className = "fish-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.textContent = msg; el.hidden = false;
+    clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 4200);
+  }
+
+  const fish = (J.fish = {
+    cfg: J.load(FK_CFG, { token: "" }),
+    state: null,
+    bar: null,
+    busy: false,
+    timer: null,
+    captureUrlToken() {
+      try {
+        const sp = new URLSearchParams(location.search);
+        const hp = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+        const tok = (sp.get("fish_sync") || hp.get("fish_sync") || "").trim();
+        if (tok && tok.length >= 10) {
+          this.cfg.token = tok;
+          J.save(FK_CFG, this.cfg);
+          if (history.replaceState) {
+            sp.delete("fish_sync"); hp.delete("fish_sync");
+            const qs = sp.toString() ? "?" + sp.toString() : "";
+            const hs = hp.toString() ? "#" + hp.toString() : "";
+            history.replaceState(null, "", location.pathname + qs + hs);
+          }
+          fishToast("🐟 已自動連結魚堡！達成今日印尼語目標會自動同步餵魚");
+        }
+      } catch (e) {}
+    },
+    async call(payload) {
+      const r = await fetch(FISH_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": FISH_ANON },
+        body: JSON.stringify(payload)
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.error) throw new Error(j.error || ("連線失敗 " + r.status));
+      return j;
+    },
+    daily() { return loadDaily().cur; },
+    targets() { return (this.state && this.state.targets) || { dailyMatch: 2, dailyOrder: 10, dailyNum: 10, dailyVocab: 20, dailyGrammar: 10 }; },
+    reached(d) {
+      const tg = this.targets();
+      return (d.matchGroups || 0) >= tg.dailyMatch
+        || (d.orderCount || 0) >= tg.dailyOrder
+        || (d.numCount || 0) >= tg.dailyNum
+        || (d.vocab || 0) >= (tg.dailyVocab || 20)
+        || (d.grammar || 0) >= (tg.dailyGrammar || 10)
+        || (d.planWeeks || []).length > 0;
+    },
+    exportCloud() {
+      return {
+        srs: J.srs ? J.srs.exportCompact() : {},
+        gramSrs: J.gsrs ? J.gsrs.exportCompact() : {},
+        wrong: J.wrongRaw(),
+        gwrong: J.gwrongRaw(),
+        planDone: J.planDoneRaw()
+      };
+    },
+    applyCloud(cloud) {
+      if (!cloud || typeof cloud !== "object") return false;
+      let changed = false;
+      if (J.srs && cloud.srs && J.srs.mergeRemote(cloud.srs)) changed = true;
+      if (J.gsrs && cloud.gramSrs && J.gsrs.mergeRemote(cloud.gramSrs)) changed = true;
+      if (cloud.wrong && mergeWrongStore(WK, cloud.wrong)) changed = true;
+      if (cloud.gwrong && mergeWrongStore(GWK, cloud.gwrong)) changed = true;
+      if (cloud.planDone && mergePlanStore(cloud.planDone)) changed = true;
+      if (changed) {
+        try { window.dispatchEvent(new CustomEvent("indo-cloud-sync")); } catch (e) {}
+      }
+      return changed;
+    },
+    scheduleCloudSync() {
+      if (!this.cfg.token) return;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.sync(false, "", false), 2500);
+    },
+    async refresh() {
+      if (!this.cfg.token) { this.state = null; this.renderBar(); return; }
+      try {
+        const res = await this.call({ action: "status", token: this.cfg.token });
+        this.state = res;
+        if (res.todayLog) {
+          const { all, cur } = loadDaily();
+          cur.matchGroups = Math.max(cur.matchGroups || 0, res.todayLog.matchGroups || 0);
+          cur.matchPairs = Math.max(cur.matchPairs || 0, res.todayLog.matchPairs || 0);
+          cur.orderCount = Math.max(cur.orderCount || 0, res.todayLog.orderCount || 0);
+          cur.orderCorrect = Math.max(cur.orderCorrect || 0, res.todayLog.orderCorrect || 0);
+          cur.numCount = Math.max(cur.numCount || 0, res.todayLog.numCount || 0);
+          cur.numCorrect = Math.max(cur.numCorrect || 0, res.todayLog.numCorrect || 0);
+          cur.vocab = Math.max(cur.vocab || 0, res.todayLog.vocab || 0);
+          cur.vocabCorrect = Math.max(cur.vocabCorrect || 0, res.todayLog.vocabCorrect || 0);
+          cur.grammar = Math.max(cur.grammar || 0, res.todayLog.grammar || 0);
+          cur.grammarCorrect = Math.max(cur.grammarCorrect || 0, res.todayLog.grammarCorrect || 0);
+          cur.planWeeks = [...new Set([...(cur.planWeeks || []), ...(res.todayLog.planWeeks || [])])];
+          saveDaily(all);
+        }
+        if (res.cloud) this.applyCloud(res.cloud);
+        const hasLocal = (J.srs && Object.keys(J.srs.all()).length) || (J.gsrs && Object.keys(J.gsrs.all()).length) || Object.keys(J.wrong()).length || Object.keys(J.planDone()).length;
+        if (hasLocal && (!res.cloud || !res.cloud.updatedAt)) {
+          this.scheduleCloudSync();
+        }
+      } catch (e) {
+        this.state = { error: e.message };
+      }
+      this.renderBar();
+    },
+    monthlySummary() {
+      const ym = J.today().slice(0, 7);
+      const all = J.load(FK_DAY, {});
+      let mVocab = 0, mVOk = 0, mGram = 0, mGOk = 0, mOrder = 0, mOOk = 0, mNum = 0, mNOk = 0, mDays = 0;
+      Object.entries(all).forEach(([k, v]) => {
+        if (!k.startsWith(ym) || !v) return;
+        const tot = (v.vocab || 0) + (v.grammar || 0) + (v.orderCount || 0) + (v.numCount || 0) + (v.matchPairs || 0);
+        if (tot > 0 || (v.matchGroups || 0) > 0) mDays++;
+        mVocab += (v.vocab || 0) + (v.matchPairs || 0);
+        mVOk += (v.vocabCorrect || 0) + (v.matchPairs || 0);
+        mGram += v.grammar || 0; mGOk += v.grammarCorrect || 0;
+        mOrder += v.orderCount || 0; mOOk += v.orderCorrect || 0;
+        mNum += v.numCount || 0; mNOk += v.numCorrect || 0;
+      });
+      const mTot = mVocab + mGram + mOrder + mNum, mOk = mVOk + mGOk + mOOk + mNOk;
+      const monthAcc = mTot ? Math.round((mOk / mTot) * 100) : 0;
+      const vocabPct = mVocab ? Math.round((mVOk / mVocab) * 100) : 0;
+      const sentTot = mGram + mOrder, sentOk = mGOk + mOOk;
+      const sentPct = sentTot ? Math.round((sentOk / sentTot) * 100) : 0;
+      const wrongList = Object.values(J.wrong() || {}).sort((a, b) => (b.c || 0) - (a.c || 0));
+      const wrongSample = wrongList.slice(0, 6).map(w => `${w.e}${w.m ? "(" + J.short(w.m).slice(0, 8) + ")" : ""}`);
+      const vSrs = J.srs ? J.srs.counts() : { due: 0, learning: 0, grad: 0, tomorrow: 0 };
+      const gSrs = J.gsrs ? J.gsrs.counts() : { due: 0, learning: 0, grad: 0, tomorrow: 0 };
+      const vBuckets = J.srs ? J.srs.buckets() : [0, 0, 0, 0, 0, 0, 0, 0];
+      const gBuckets = J.gsrs ? J.gsrs.buckets() : [0, 0, 0, 0, 0, 0, 0, 0];
+      const srsBuckets = vBuckets.map((v, i) => v + (gBuckets[i] || 0));
+      return {
+        ym, mVocab, mVOk, mGram, mGOk, mOrder, mOOk, mNum, mNOk, mDays, mTot, mOk, monthAcc, vocabPct, sentPct,
+        wrongCount: wrongList.length, wrongList, wrongSample,
+        dueReview: vSrs.due + gSrs.due, vSrs, gSrs, srsBuckets,
+        srsLearning: vSrs.learning + gSrs.learning,
+        srsGrad: vSrs.grad + gSrs.grad
+      };
+    },
+    renderReportCanvas(cv) {
+      if (!cv) return;
+      const sum = this.monthlySummary();
+      cv.width = 640; cv.height = 420;
+      const ctx = cv.getContext("2d");
+      const rr = (x, y, rw, rh, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + rw, y, x + rw, y + rh, r); ctx.arcTo(x + rw, y + rh, x, y + rh, r); ctx.arcTo(x, y + rh, x, y, r); ctx.arcTo(x, y, x + rw, y, r); ctx.closePath(); };
+      ctx.fillStyle = "#fbf7f2"; ctx.fillRect(0, 0, 640, 420);
+      ctx.fillStyle = "#c8102e"; ctx.fillRect(0, 0, 640, 64);
+      ctx.fillStyle = "#ffffff"; ctx.font = '800 19px "Noto Sans TC","Plus Jakarta Sans",sans-serif';
+      ctx.fillText(`印尼語學習站 月度報告 ・ ${sum.ym.replace("-", " 年 ")} 月`, 20, 32);
+      ctx.font = '600 11.5px "Noto Sans TC",sans-serif'; ctx.fillStyle = "rgba(255,255,255,.88)";
+      ctx.fillText(`魚堡雲端同步圖卡 ・ 更新：${J.today()} ・ 本月練習 ${sum.mDays} 天 ・ 溫故知新畢業 ${sum.srsGrad} 筆`, 20, 51);
+      const kpis = [
+        { l: "本月答對率", v: sum.monthAcc + "%", s: `${sum.mOk}/${sum.mTot} 題`, c: "#0d7a6f" },
+        { l: "單字掌握度", v: sum.vocabPct + "%", s: `複習中 ${sum.vSrs.learning}・畢業 ${sum.vSrs.grad}`, c: "#c8102e" },
+        { l: "文法與句型", v: sum.sentPct + "%", s: `複習中 ${sum.gSrs.learning}・排序 ${sum.mOrder}`, c: "#0d7a6f" },
+        { l: "今日待複習", v: String(sum.dueReview), s: `錯字本 ${sum.wrongCount}・聽力 ${sum.mNum}`, c: sum.dueReview ? "#c8102e" : "#0d7a6f" }
+      ];
+      kpis.forEach((k, i) => {
+        const x = 18 + i * 154, y = 76;
+        rr(x, y, 146, 68, 10); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#e3d8d0"; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = "#635452"; ctx.font = '700 11px "Noto Sans TC",sans-serif'; ctx.fillText(k.l, x + 10, y + 20);
+        ctx.fillStyle = k.c; ctx.font = '800 21px sans-serif'; ctx.fillText(k.v, x + 10, y + 45);
+        ctx.fillStyle = "#635452"; ctx.font = '600 10px "Noto Sans TC",sans-serif'; ctx.fillText(k.s, x + 10, y + 60);
+      });
+      rr(18, 156, 306, 228, 12); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#e3d8d0"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "#221818"; ctx.font = '800 13px "Noto Sans TC",sans-serif';
+      ctx.fillText("📊 七次 SRS 真實記憶階段分布", 30, 179);
+      const stages = ["初學", "1天", "2天", "3天", "7天", "14天", "21天", "畢業"];
+      const colors = ["#c8102e", "#d4333d", "#c85038", "#b46a2c", "#8e7b2e", "#5b8244", "#2e7f5c", "#0d7a6f"];
+      const vals = sum.srsBuckets;
+      const maxV = Math.max(1, ...vals);
+      const gx = 30, gy = 200, gw = 282, gh = 132, gap = 7, bw = (gw - gap * (stages.length - 1)) / stages.length;
+      ctx.strokeStyle = "#f0e8e2"; ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75, 1].forEach(p => { const y = gy + gh - p * gh; ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke(); });
+      vals.forEach((v, i) => {
+        const x = gx + i * (bw + gap);
+        const h = v > 0 ? Math.max(8, (v / maxV) * (gh - 18)) : 3;
+        const y = gy + gh - h;
+        rr(x, y, bw, h, 5);
+        ctx.fillStyle = v > 0 ? colors[i] : "#ece4de";
+        ctx.fill();
+        ctx.fillStyle = v > 0 ? "#221818" : "#a19592";
+        ctx.font = '700 10px sans-serif'; ctx.textAlign = "center";
+        ctx.fillText(String(v), x + bw / 2, y - 4);
+        ctx.fillStyle = i === 7 ? "#0d7a6f" : "#635452";
+        ctx.font = i === 7 ? '700 10px "Noto Sans TC",sans-serif' : '600 9.5px "Noto Sans TC",sans-serif';
+        ctx.fillText(stages[i], x + bw / 2, gy + gh + 14);
+      });
+      ctx.textAlign = "left";
+      const totalTracked = sum.srsLearning + sum.srsGrad;
+      ctx.fillStyle = totalTracked ? "#0d7a6f" : "#635452";
+      ctx.font = '700 10.5px "Noto Sans TC",sans-serif';
+      ctx.fillText(totalTracked ? `已納入 ${totalTracked} 筆（單字 ${sum.vSrs.learning + sum.vSrs.grad}・文法 ${sum.gSrs.learning + sum.gSrs.grad}）` : "第一次答對即自動排入 1→30 天七次複習", 30, 369);
+
+      rr(336, 156, 286, 228, 12); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#e3d8d0"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "#c8102e"; ctx.font = '800 13px "Noto Sans TC",sans-serif'; ctx.fillText("📝 印尼語重點錯字本（優先複習）", 348, 179);
+      if (!sum.wrongList.length) {
+        ctx.fillStyle = "#0d7a6f"; ctx.font = '700 12px "Noto Sans TC",sans-serif'; ctx.fillText("太棒了！目前錯字本全清空 ✨", 348, 224);
+      } else {
+        sum.wrongList.slice(0, 7).forEach((w, i) => {
+          const wy = 204 + i * 24;
+          ctx.fillStyle = "#221818"; ctx.font = '700 11.5px "Plus Jakarta Sans","Noto Sans TC",sans-serif';
+          const label = `${w.e} — ${J.short(w.m || "").slice(0, 10)}`;
+          ctx.fillText(label, 348, wy);
+          ctx.fillStyle = "#c8102e"; ctx.textAlign = "right"; ctx.fillText(`錯 ${w.c || 1}`, 610, wy); ctx.textAlign = "left";
+        });
+      }
+      ctx.fillStyle = "#635452"; ctx.font = '600 10.5px "Noto Sans TC",sans-serif';
+      ctx.fillText("🐟 魚堡印尼語長期目標結算圖卡 ・ 雲端同步 SRS・每月底自動結算成書", 20, 405);
+    },
+    reportDataUrl() {
+      try { const cv = document.createElement("canvas"); this.renderReportCanvas(cv); return cv.toDataURL("image/jpeg", 0.76); } catch (e) { return ""; }
+    },
+    async sync(forceFeed = false, summary = "", includeReport = false) {
+      if (!this.cfg.token || this.busy) return;
+      this.busy = true; this.renderBar();
+      const d = this.daily(), sum = this.monthlySummary();
+      const sendImg = !!(forceFeed || includeReport || this.reached(d));
+      const reportImg = sendImg ? this.reportDataUrl() : "";
+      try {
+        const res = await this.call({
+          action: "sync",
+          token: this.cfg.token,
+          matchGroups: d.matchGroups || 0,
+          matchPairs: d.matchPairs || 0,
+          orderCount: d.orderCount || 0,
+          orderCorrect: d.orderCorrect || 0,
+          numCount: d.numCount || 0,
+          numCorrect: d.numCorrect || 0,
+          vocab: d.vocab || 0,
+          vocabCorrect: d.vocabCorrect || 0,
+          grammar: d.grammar || 0,
+          grammarCorrect: d.grammarCorrect || 0,
+          planWeeks: d.planWeeks || [],
+          vocabReviewed: Math.max(d.vocab || 0, d.matchPairs || 0, (d.studiedWords || []).length),
+          wrongCount: sum.wrongCount,
+          wrongSample: sum.wrongSample,
+          mastery: {
+            vocabPct: sum.vocabPct, sentPct: sum.sentPct, dueReview: sum.dueReview, monthAcc: sum.monthAcc,
+            srsLearning: sum.srsLearning, srsGrad: sum.srsGrad, gramDue: sum.gSrs.due, gramGrad: sum.gSrs.grad
+          },
+          cloud: this.exportCloud(),
+          reportImg,
+          summary,
+          forceFeed: !!forceFeed
+        });
+        this.state = res;
+        if (res.cloud) this.applyCloud(res.cloud);
+        if (res.fedNow) fishToast(res.message || "🎉 已自動同步餵食、SRS 與月報圖到魚堡！");
+        else if (forceFeed || includeReport) fishToast(res.message || "已同步印尼語紀錄、雲端 SRS 與月報圖 ✓");
+      } catch (e) {
+        if (forceFeed || includeReport) fishToast("同步失敗：" + e.message);
+      } finally {
+        this.busy = false; this.renderBar();
+      }
+    },
+    track(kind, data = {}) {
+      const { all, cur } = loadDaily();
+      const wasReached = this.reached(cur);
+      let instant = false;
+      if (kind === "vocab") {
+        cur.vocab = (cur.vocab || 0) + 1;
+        if (data.ok) cur.vocabCorrect = (cur.vocabCorrect || 0) + 1;
+      } else if (kind === "grammar") {
+        cur.grammar = (cur.grammar || 0) + 1;
+        if (data.ok) cur.grammarCorrect = (cur.grammarCorrect || 0) + 1;
+      } else if (kind === "pair") {
+        cur.matchPairs = (cur.matchPairs || 0) + 1;
+      } else if (kind === "matchGroup") {
+        cur.matchGroups = (cur.matchGroups || 0) + 1;
+        instant = true;
+      } else if (kind === "order") {
+        cur.orderCount = (cur.orderCount || 0) + 1;
+        if (data.ok) cur.orderCorrect = (cur.orderCorrect || 0) + 1;
+      } else if (kind === "num") {
+        cur.numCount = (cur.numCount || 0) + 1;
+        if (data.ok) cur.numCorrect = (cur.numCorrect || 0) + 1;
+      } else if (kind === "studyWord" && data.key) {
+        cur.studiedWords = Array.isArray(cur.studiedWords) ? cur.studiedWords : [];
+        if (!cur.studiedWords.includes(data.key)) {
+          cur.studiedWords.push(data.key);
+          if (cur.studiedWords.length > 500) cur.studiedWords = cur.studiedWords.slice(-500);
+          cur.vocab = (cur.vocab || 0) + 1;
+          cur.vocabCorrect = (cur.vocabCorrect || 0) + 1;
+        }
+      } else if (kind === "studyGrammar" && data.id) {
+        cur.studiedGram = Array.isArray(cur.studiedGram) ? cur.studiedGram : [];
+        if (!cur.studiedGram.includes(data.id)) {
+          cur.studiedGram.push(data.id);
+          if (cur.studiedGram.length > 200) cur.studiedGram = cur.studiedGram.slice(-200);
+          cur.grammar = (cur.grammar || 0) + 1;
+          cur.grammarCorrect = (cur.grammarCorrect || 0) + 1;
+        }
+      } else if (kind === "plan" && data.week) {
+        cur.planWeeks = [...new Set([...(cur.planWeeks || []), String(data.week)])];
+        instant = true;
+      }
+      saveDaily(all);
+      this.renderBar();
+      if (!this.cfg.token) return;
+      const nowReached = this.reached(cur);
+      if (instant || (!wasReached && nowReached)) {
+        clearTimeout(this.timer);
+        this.sync(false, "", nowReached || instant);
+      } else {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.sync(false, "", false), 5000);
+      }
+    },
+    finishStudy(summary) {
+      if (!this.cfg.token) {
+        fishToast("請先點「連結魚堡」貼上同步碼，即可背完自動餵魚！");
+        this.openModal();
+        return;
+      }
+      this.sync(true, summary || "", true);
+    },
+    mount(headerEl) {
+      this.captureUrlToken();
+      const bar = document.createElement("div");
+      bar.className = "fish-bar";
+      bar.setAttribute("aria-live", "polite");
+      headerEl.insertAdjacentElement("afterend", bar);
+      this.bar = bar;
+      bar.addEventListener("click", e => {
+        const b = e.target.closest("button[data-fa]");
+        if (!b) return;
+        const act = b.dataset.fa;
+        if (act === "modal") this.openModal();
+        else if (act === "sync") this.sync(true);
+      });
+      this.renderBar();
+      if (this.cfg.token) this.refresh();
+    },
+    renderBar() {
+      if (!this.bar) return;
+      const d = this.daily(), tg = this.targets(), st = this.state;
+      const pills = `<span class="fish-pills">
+        <span class="fish-pill ${(d.matchGroups || 0) >= tg.dailyMatch ? "done" : ""}">連連看 ${d.matchGroups || 0}/${tg.dailyMatch} 組</span>
+        <span class="fish-pill ${(d.vocab || 0) >= (tg.dailyVocab || 20) ? "done" : ""}">單字 ${d.vocab || 0}/${tg.dailyVocab || 20}</span>
+        <span class="fish-pill ${(d.grammar || 0) >= (tg.dailyGrammar || 10) ? "done" : ""}">文法 ${d.grammar || 0}/${tg.dailyGrammar || 10}</span>
+        <span class="fish-pill ${(d.orderCount || 0) >= tg.dailyOrder ? "done" : ""}">排序 ${d.orderCount || 0}/${tg.dailyOrder}</span>
+        <span class="fish-pill ${(d.numCount || 0) >= tg.dailyNum ? "done" : ""}">聽力 ${d.numCount || 0}/${tg.dailyNum}</span>
+      </span>`;
+      if (!this.cfg.token) {
+        this.bar.className = "fish-bar";
+        this.bar.innerHTML = `<span class="fish-brand">🐟 魚堡同步</span>${pills}
+          <span class="fish-acts"><button type="button" class="btn sm p" data-fa="modal">連結魚堡</button><a class="btn sm" href="${FISH_APP}" target="_blank" rel="noopener">開啟魚堡</a></span>`;
+        return;
+      }
+      const fed = st && st.fedToday;
+      const gName = st && st.goal ? (st.goal.fishName || st.goal.title) : "印尼堡";
+      const statusTxt = this.busy ? "同步中…" : (st && st.error) ? "⚠️ 連線異常" : fed ? "✓ 今日已自動餵魚" : (this.reached(d) ? "🎯 已達標" : "☁️ 雲端已連線");
+      this.bar.className = "fish-bar " + (fed ? "fed" : "on");
+      this.bar.innerHTML = `<span class="fish-brand">🐟 ${J.esc(gName)} <span class="tag">${statusTxt}</span></span>${pills}
+        <span class="fish-acts"><button type="button" class="btn sm p" data-fa="sync" ${this.busy ? "disabled" : ""}>立即同步</button><button type="button" class="btn sm" data-fa="modal">設定</button><a class="btn sm" href="${FISH_APP}" target="_blank" rel="noopener">回魚堡</a></span>`;
+    },
+    openModal() {
+      let ov = document.querySelector(".fish-modal");
+      if (ov) ov.remove();
+      const st = this.state, sum = this.monthlySummary();
+      ov = document.createElement("div");
+      ov.className = "fish-modal";
+      ov.innerHTML = `<div class="fish-sheet" role="dialog" aria-modal="true" aria-label="魚堡同步設定">
+        <h3>🐟 連結魚堡（印尼堡自動同步）</h3>
+        <p>貼上在 <b>魚堡 App → 印尼語學習站連動</b> 複製的「同步碼」，之後在這裡練單字、文法、連連看、排序或數字聽力達標時，會自動跨裝置同步 <b>七次 SRS、錯字本、16 週計畫</b> 與月報圖到魚堡！</p>
+        <p style="font-size:13px;background:var(--bg);padding:8px 10px;border-radius:10px">本月答對率 <b>${sum.monthAcc}%</b>・單字掌握 <b>${sum.vocabPct}%</b>・文法句型 <b>${sum.sentPct}%</b><br>SRS 複習中 <b>${sum.srsLearning}</b>・溫故知新畢業 <b>${sum.srsGrad}</b>・錯字本 <b>${sum.wrongCount}</b> 字</p>
+        ${st && st.goal ? `<p style="color:var(--ok);font-weight:600">目前綁定：${J.esc(st.goal.title)}（已餵 ${st.goal.passCount}/${st.goal.total} 次・🐚 ${st.shells || 0}）</p>` : ""}
+        ${st && st.error ? `<p style="color:var(--bad);font-weight:600">${J.esc(st.error)}</p>` : ""}
+        <input type="text" id="fish-tok-in" value="${J.esc(this.cfg.token || "")}" placeholder="貼上印尼語同步碼（indo_...）" autocomplete="off">
+        <div class="btns">
+          <button type="button" class="btn p" id="fish-tok-save">儲存並連線</button>
+          ${this.cfg.token ? `<button type="button" class="btn" id="fish-rep-sync">📊 傳送月報圖</button>` : ""}
+          <button type="button" class="btn" id="fish-rep-dl">📥 下載月報圖</button>
+          ${this.cfg.token ? `<button type="button" class="btn" id="fish-tok-clear">解除連結</button>` : ""}
+          <a class="btn" href="${FISH_APP}" target="_blank" rel="noopener">打開魚堡</a>
+          <button type="button" class="btn" id="fish-tok-close">關閉</button>
+        </div>
+      </div>`;
+      document.body.appendChild(ov);
+      ov.addEventListener("click", e => { if (e.target === ov) ov.remove(); });
+      ov.querySelector("#fish-tok-close").onclick = () => ov.remove();
+      const rs = ov.querySelector("#fish-rep-sync");
+      if (rs) rs.onclick = () => { this.sync(true, "", true); ov.remove(); };
+      const rd = ov.querySelector("#fish-rep-dl");
+      if (rd) rd.onclick = () => { const cv = document.createElement("canvas"); this.renderReportCanvas(cv); const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = `indonesian-report-${sum.ym}.png`; a.click(); };
+      ov.querySelector("#fish-tok-save").onclick = async () => {
+        const tok = ov.querySelector("#fish-tok-in").value.trim();
+        if (!tok || tok.length < 10) { fishToast("請貼上完整的魚堡同步碼"); return; }
+        this.cfg.token = tok; J.save(FK_CFG, this.cfg);
+        await this.refresh();
+        if (this.state && !this.state.error) { fishToast("🐟 成功連結魚堡！"); ov.remove(); }
+        else fishToast("連線失敗：" + ((this.state && this.state.error) || "請檢查同步碼"));
+      };
+      const clr = ov.querySelector("#fish-tok-clear");
+      if (clr) clr.onclick = () => { this.cfg.token = ""; this.state = null; J.save(FK_CFG, this.cfg); this.renderBar(); fishToast("已解除魚堡連結"); ov.remove(); };
+    }
+  });
+})();

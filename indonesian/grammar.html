@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>文法練習｜印尼語學習站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+.cat{font-size:16px;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.g{display:flex;flex-direction:column;gap:6px}
+.g .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.g .id{font:700 12px/1 var(--font-id);color:var(--muted);letter-spacing:.04em}
+.g .pat{font:800 19px/1.3 var(--font-id);color:var(--ink)}
+.g .mean{font-weight:600}
+.g .con{font-size:13.5px;color:var(--muted)}
+.g .tip{font-size:13px;color:var(--muted);background:var(--bg);border-left:3px solid var(--ai);padding:6px 9px;border-radius:6px;margin:2px 0}
+.g .ex{display:block;width:100%;text-align:left;border:0;background:var(--sunk);border-radius:10px;padding:8px 10px;color:var(--ink);cursor:pointer;font:15px/1.6 var(--font-body)}
+.g .ex span{display:block;font:600 15.5px/1.5 var(--font-id)}
+.g .ex small{color:var(--muted)}
+.g.hit{outline:3px solid var(--ai);outline-offset:2px}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
+.ref{font-size:14px;color:var(--muted);margin-top:6px}
+.ref b{font-family:var(--font-id);color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>文法練習</h1>
+<p class="lede">系統整理 A1–B2 核心印尼語文法（含 DM 律、時態副詞、詞綴系統與醫用衛教句型），全面納入<b>七次間隔複習（1/2/3/7/14/21/30 天）</b>與文法錯題本。先讀速記，再做句型填空、意思配對與易混辨析。</p>
+
+<div class="bar"><div class="seg" id="lv" role="group" aria-label="級數"></div><label class="chk"><input type="checkbox" id="gwo"> 只練錯題</label><span class="stat" id="cnt"></span></div>
+<div class="tabs" id="mode" role="group" aria-label="練習方式"></div>
+
+<section id="s-list">
+  <div class="bar" style="margin:6px 0 8px"><input type="search" id="q" style="flex:1;min-width:180px" placeholder="搜尋句型、關鍵字或中文，例如 bukan、dibantu、比較級" aria-label="搜尋文法"><button type="button" class="btn p" id="g-done-feed">🐟 文法背完了！同步餵魚</button></div>
+  <div id="gl"></div>
+  <p class="note">點例句會播放印尼語發音（連點兩下慢速）並累計今日文法進度（達標自動餵魚），背完也可直接點上方「文法背完了！同步餵魚」。</p>
+</section>
+
+<section id="s-quiz" hidden>
+  <div class="quiz" id="qbox"></div>
+  <div class="foot"><span class="stat" id="qst"></span><div class="btns"><button type="button" class="btn p" id="qnext">下一題</button></div></div>
+  <p class="note" id="qnote"></p>
+</section>
+
+<section id="s-match" hidden>
+  <div id="board"></div>
+  <div class="foot"><span class="stat" id="mst"></span><div class="btns"><button type="button" class="btn" id="mshow">看答案</button><button type="button" class="btn" id="mnew">換一組</button></div></div>
+</section>
+
+<div class="foot"><span></span><div class="btns"><button type="button" class="btn sm" id="voice"></button></div></div>
+</div>
+<script src="srs.js"></script>
+<script src="common.js"></script>
+<script>
+(async () => {
+  const { $, esc, shuffle } = J;
+  J.nav("grammar.html"); J.voiceBtn($("#voice"));
+  let G; try { G = await J.data("grammar"); } catch (e) { $("#cnt").textContent = "資料載入失敗，請重新整理頁面。"; return; }
+  const byId = Object.fromEntries(G.cards.map(g => [g.id, g]));
+  const GS = J.gsrs;
+  const allCloze = Object.entries(G.cloze || {}).flatMap(([l, arr]) => arr.map(x => ({ ...x, _lv: l })));
+  let lv = "all", mode = "list", hit = null, wrongOnly = false;
+
+  const h = location.hash.slice(1);
+  if (/^(a1|a2|b1|b2|all)$/i.test(h)) lv = h.toLowerCase() === "all" ? "all" : h.toUpperCase();
+  else if (h.toLowerCase() === "due") { lv = "due"; mode = "cloze"; }
+  else if (h.toLowerCase() === "old") lv = "old";
+  else if (h.toLowerCase() === "wrong") { lv = "all"; wrongOnly = true; }
+  else if (h.toLowerCase() === "contrast") { lv = "all"; mode = "contrast"; }
+  else if (/^[AB][12]-G\d+$/i.test(h)) { hit = h.toUpperCase(); lv = hit.slice(0, 2); }
+  $("#gwo").checked = wrongOnly;
+
+  const srsScope = () => lv === "due" || lv === "old";
+  const modes = () => [["list", "速記"], ["cloze", "句型填空"], ["match", "意思配對"], ["contrast", "易混辨析"]];
+
+  function cards(forQuiz) {
+    let cs = lv === "due" ? GS.dueKeys().map(id => byId[id]).filter(Boolean)
+      : lv === "old" ? GS.gradKeys().map(id => byId[id]).filter(Boolean)
+      : lv === "all" ? G.cards.slice()
+      : G.cards.filter(g => g.l === lv);
+    if (forQuiz && !srsScope()) cs = cs.filter(g => !GS.isGrad(g.id));
+    if (wrongOnly) { const wb = J.gwrong(); cs = cs.filter(g => wb[g.id]); }
+    return cs;
+  }
+  function clozePool() {
+    if (srsScope() || wrongOnly) {
+      const idSet = new Set(cards(true).map(g => g.id));
+      return allCloze.filter(q => idSet.has(q.g));
+    }
+    const src = lv === "all" ? allCloze : (G.cloze[lv] || []).map(q => ({ ...q, _lv: lv }));
+    return src.filter(q => !GS.isGrad(q.g));
+  }
+  function gsrsTag(id) {
+    const t = GS ? GS.label(id) : "";
+    if (!t) return "";
+    return `<span class="tag ${GS.isGrad(id) ? "old" : GS.isDue(id) ? "due" : "lrn"}">${esc(t)}</span>`;
+  }
+  function recordGram(g, ok) {
+    if (g) {
+      if (ok) J.markGramRight(g); else J.markGramWrong(g);
+      const res = J.gsrsRecord(g, ok);
+      if (res === "review") { const s = GS.get(g.id); J.toast(`文法完成第 ${s.n}/${GS.TOTAL} 次複習・下次 ${s.d.slice(5).replace("-", "/")}`); }
+      else if (res === "graduate" || res === "miss") J.toast(J.srsMsg(res));
+      if (res && res !== "early" && res !== "old-ok" && res !== "old-miss") renderTop();
+    }
+    J.fish && J.fish.track("grammar", { ok });
+  }
+  function renderTop() {
+    const c = GS ? GS.counts() : { due: 0, learning: 0, grad: 0, tomorrow: 0 };
+    const gwN = Object.keys(J.gwrong()).length;
+    J.seg($("#lv"), [["all", "全部"], ["A1", "A1"], ["A2", "A2"], ["B1", "B1"], ["B2", "B2"], ["due", `今日複習 ${c.due}`], ["old", `溫故知新 ${c.grad}`]], lv, v => { lv = v; renderTop(); start(); });
+    J.seg($("#mode"), modes(), mode, v => { mode = v; start(); });
+    $("#cnt").innerHTML = `範圍 <b>${cards().length}</b> 條・填空 <b>${clozePool().length}</b> 題・辨析 <b>${G.contrast.length}</b> 題・錯題 <b>${gwN}</b>`;
+  }
+  $("#gwo").addEventListener("change", e => { wrongOnly = e.target.checked; renderTop(); start(); });
+
+  /* list */
+  function renderList() {
+    const q = $("#q").value.trim().toLowerCase(), wb = J.gwrong();
+    const cs = cards().filter(g => !q || (g.p + g.m + g.id_ex + g.zh + g.k + (g.tip || "")).toLowerCase().includes(q));
+    if (!cs.length) {
+      const empty = lv === "due" ? `今天的文法複習都做完了！明天到期 ${GS.counts().tomorrow} 條。在填空或配對中第一次答對就會自動排進複習。`
+        : lv === "old" ? "還沒有完成 7 次複習的文法，完成後會收錄在這裡。"
+        : wrongOnly ? "這個範圍目前沒有文法錯題！" : "找不到符合的文法。";
+      $("#gl").innerHTML = `<p class="empty">${empty}</p>`; return;
+    }
+    const cats = srsScope() ? [lv === "due" ? "今日到期待複習文法" : "溫故知新（已完成 7 次）"] : [...new Set(cs.map(g => g.c))];
+    $("#gl").innerHTML = cats.map(c => `<h2 class="cat">${esc(c)}</h2><div class="gl">` + (srsScope() ? cs : cs.filter(g => g.c === c)).map(g => {
+      const wc = wb[g.id] && wb[g.id].c;
+      return `<article class="card g ${g.id === hit ? "hit" : ""}" id="${g.id}">
+        <div class="hd"><span class="id"><span class="lv ${g.l}">${g.l}</span> ${g.id}</span><span class="btns">${wc ? `<span class="tag bad">錯 ${wc}</span>` : ""}${gsrsTag(g.id)}${g.w ? `<span class="tag">第 ${esc(g.w)} 週</span>` : ""}</span></div>
+        <div class="pat" lang="id">${esc(g.p)}</div>
+        <div class="mean">${esc(g.m)}</div>
+        <div class="con">結構：${esc(g.k)}</div>
+        ${g.tip ? `<div class="tip">💡 ${esc(g.tip)}</div>` : ""}
+        <button type="button" class="ex" data-say="${esc(g.id_ex)}"><span lang="id"><span class="mic sm" aria-hidden="true">${J.icon.mic}</span> ${esc(g.id_ex)}</span><small>${esc(g.zh)}</small></button>
+        ${GS && GS.isGrad(g.id) ? `<button type="button" class="btn sm" data-grestart="${esc(g.id)}">重新複習</button>` : ""}
+      </article>`;
+    }).join("") + `</div>`).join("");
+    if (hit) { const el = document.getElementById(hit); if (el) el.scrollIntoView({ block: "center" }); hit = null; }
+  }
+  $("#gl").addEventListener("click", e => {
+    const rs = e.target.closest("[data-grestart]");
+    if (rs && GS) { GS.restart(rs.dataset.grestart); J.toast("已將該文法重新排入 7 次複習，明天第 1 次"); J.fish && J.fish.scheduleCloudSync(); renderTop(); renderList(); return; }
+    const b = e.target.closest(".ex"); if (!b) return;
+    J.say(b.dataset.say, J.tapRate(b));
+    const card = b.closest(".g");
+    if (J.fish && card && card.id) J.fish.track("studyGrammar", { id: card.id });
+  });
+  $("#g-done-feed").addEventListener("click", () => { J.fish && J.fish.finishStudy(`印尼語 ${lv} 文法背誦完成`); });
+  $("#q").addEventListener("input", renderList);
+
+  /* quizzes */
+  let Q = null, queue = [], right = 0, total = 0;
+  const stat = () => { $("#qst").innerHTML = total ? `答對 <b>${right}/${total}</b>` : "按 1–4 作答，Enter 下一題"; };
+  const refHTML = id => { const g = byId[id]; return g ? `<p class="ref">${id}　<b lang="id">${esc(g.p)}</b>　${esc(g.m)}${g.tip ? `<br><small>💡 ${esc(g.tip)}</small>` : ""}</p>` : ""; };
+  function newQ() {
+    const box = $("#qbox");
+    if (mode === "cloze") {
+      const all = clozePool();
+      if (!all.length) {
+        const msg = lv === "due" ? "今天的文法填空複習都完成了！（若尚有待複習文法可切到「意思配對」或「速記」）"
+          : wrongOnly ? "這個範圍沒有文法錯題填空。" : "這個級數還沒有填空題。";
+        box.innerHTML = `<p class="empty">${msg}</p>`; Q = null; return;
+      }
+      const keys = new Set(all.map(x => x.q + "|" + x.a));
+      queue = queue.filter(x => keys.has(x.q + "|" + x.a));
+      if (!queue.length) queue = lv === "due" ? all.slice() : shuffle(all);
+      const it = queue.shift();
+      const others = [...new Set(allCloze.map(x => x.a))].filter(a => a !== it.a);
+      const opts = shuffle([it.a, ...shuffle(others).slice(0, 3)]);
+      const sent = esc(it.q).replace(/（[\s　]*）/, `<span class="blank">？</span>`), full = it.q.replace(/（[\s　]*）/, it.a);
+      Q = J.mcq({
+        box, idw: true, long: true,
+        promptHTML: `<div class="ask">選出填入空格的印尼語文法／詞彙</div><div class="sent" lang="id">${sent}</div><div class="sub">${esc(it.hint)}</div>`,
+        options: opts.map(esc), answer: opts.indexOf(it.a),
+        feedback: ok => `<p lang="id" class="idw" style="font-weight:700">${esc(full)}</p>${refHTML(it.g)}${ok ? "" : `<p class="stat">已加入文法錯題本</p>`}`,
+        onAnswer: ok => { total++; if (ok) right++; stat(); J.say(full); recordGram(byId[it.g], ok); }
+      });
+      $("#qnote").textContent = "答對自動納入七次間隔複習；答錯自動收進文法錯題本，答完會朗讀完整例句。";
+    } else {
+      if (!queue.length) queue = shuffle(G.contrast);
+      const it = queue.shift();
+      const sent = esc(it.q).replace(/（[\s　]*）/, `<span class="blank">？</span>`);
+      const full = it.q.replace(/（[\s　]*）/, it.o[it.a]);
+      const optList = it.o.map((txt, idx) => ({ txt, ok: idx === it.a }));
+      const sh = shuffle(optList);
+      Q = J.mcq({
+        box, idw: true, long: true,
+        promptHTML: `<div class="ask">易混辨析：選出最道地、正確的一個</div><div class="sent" lang="id">${sent}</div>`,
+        options: sh.map(x => esc(x.txt)), answer: sh.findIndex(x => x.ok),
+        feedback: ok => `<p lang="id" class="idw" style="font-weight:700">${esc(full)}</p><p>${esc(it.x)}</p>`,
+        onAnswer: ok => { total++; if (ok) right++; stat(); if (/^[A-Za-z]/.test(full)) J.say(full); J.fish && J.fish.track("grammar", { ok }); }
+      });
+      $("#qnote").textContent = "精選華語母語者最常混淆的 16 組：tidak/bukan、kami/kita、bisa/boleh、Selamat tinggal/jalan、minum obat、第一人稱被動⋯⋯";
+    }
+  }
+  $("#qnext").addEventListener("click", newQ);
+  J.keys(() => (mode === "cloze" || mode === "contrast") ? Q : null, newQ);
+
+  /* matching */
+  let mq = [];
+  function newMatch() {
+    const poolC = cards(true);
+    if (!poolC.length) { $("#board").innerHTML = `<p class="empty">${lv === "due" ? "今天的文法複習都做完了！" : "這個範圍目前沒有可配對的文法。"}</p>`; $("#mst").textContent = ""; return; }
+    const idSet = new Set(poolC.map(g => g.id));
+    mq = mq.filter(g => idSet.has(g.id));
+    if (mq.length < Math.min(5, poolC.length)) mq = mq.concat(lv === "due" ? poolC.slice() : shuffle(poolC));
+    const pick = []; while (pick.length < Math.min(5, poolC.length) && mq.length) { const g = mq.shift(); if (!pick.some(x => x.id === g.id || x.m === g.m)) pick.push(g); }
+    let miss = 0;
+    const m = J.match($("#board"), pick.map(g => ({ item: g, l: esc(g.p), r: esc(g.m) })), {
+      lh: "印尼語句型", rh: "意思",
+      onCardClick: (p, side) => { if (side === "l") J.say(p.item.id_ex); },
+      onMatch: (p, ok, side) => { if (ok) { if (side !== "l") J.say(p.item.id_ex); } else miss++; $("#mst").innerHTML = `這組連錯 <b>${miss}</b> 次`; recordGram(p.item, ok); },
+      onDone: () => { J.fish && J.fish.track("matchGroup"); },
+      next: newMatch
+    });
+    $("#mst").textContent = "配對成功會念出例句並記錄七次複習";
+    $("#mshow").onclick = () => m.reveal();
+  }
+  $("#mnew").addEventListener("click", newMatch);
+
+  function start() {
+    queue = []; mq = []; right = total = 0;
+    $("#s-list").hidden = mode !== "list";
+    $("#s-quiz").hidden = !(mode === "cloze" || mode === "contrast");
+    $("#s-match").hidden = mode !== "match";
+    if (mode === "list") renderList();
+    else if (mode === "match") newMatch();
+    else { stat(); newQ(); }
+  }
+  window.addEventListener("indo-cloud-sync", () => { renderTop(); if (mode === "list") renderList(); });
+  renderTop(); start();
+})();
+</script>
+</body>
+</html>

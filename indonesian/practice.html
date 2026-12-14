@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>聽力與排序｜印尼語學習站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
+.vbox{margin-top:18px}
+.vbox>h3{font-size:16px;margin:0 0 8px;display:flex;gap:8px;align-items:baseline}
+.vbox>h3 small{color:var(--muted);font-weight:500;font-size:13px}
+.vhint{font-size:14px;color:var(--muted);border:2px dashed var(--line);border-radius:14px;padding:14px;margin:0}
+.vc{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--shadow)}
+.vc .s{font:700 16.5px/1.45 var(--font-id)}.vc .s2{font-size:14px;color:var(--muted);margin:2px 0 8px}
+.vw{display:flex;flex-wrap:wrap;gap:6px}
+.vw button{display:inline-flex;align-items:baseline;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 10px;min-height:36px;font:15px var(--font-id);cursor:pointer;text-align:left}
+.vw button:hover{border-color:var(--ai)}
+.vw button b{font-weight:800}.vw button span{font-family:var(--font-body);color:var(--muted);font-size:13.5px}
+
+/* 句型排序 */
+.ord{max-width:680px;margin:0 auto}
+.obar{height:12px;border-radius:6px;background:var(--sunk);border:1px solid var(--line);overflow:hidden;margin:8px 0 14px}
+.obar i{display:block;height:100%;background:var(--ok);border-radius:6px;transition:width .3s}
+.oq{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ozh{font:800 clamp(20px,5vw,26px)/1.35 var(--font-body);margin:0 0 14px}
+.oans{min-height:112px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:10px 0;border-top:2px solid var(--line);border-bottom:2px solid var(--line);background:repeating-linear-gradient(to bottom,transparent 0 55px,var(--line) 55px 57px)}
+.obank{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:18px 0}
+.tile{font-family:var(--font-id);font-size:17px;font-weight:600;min-height:46px;padding:0 14px;border:2px solid var(--line);border-bottom-width:4px;border-radius:12px;background:var(--surface);color:var(--ink);cursor:pointer}
+.tile:active{transform:translateY(2px);border-bottom-width:2px}
+.tile.used{visibility:hidden}
+.tile.placed{border-color:var(--ink);animation:pop .15s;touch-action:none;user-select:none;-webkit-user-select:none}
+.tile.dragging{position:relative;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.22);transition:none;cursor:grabbing}
+.tile.drop{border-style:dashed;border-color:var(--ai)}
+.tile.good{border-color:var(--ok);color:var(--ok);animation:hop .5s ease both}
+.tile.warn{border-color:var(--warn);background:var(--warn-soft)}
+.tile.bad{border-color:var(--bad);background:var(--bad-soft)}
+@keyframes pop{from{transform:scale(.85)}}
+@keyframes hop{0%,100%{transform:none}40%{transform:translateY(-10px)}70%{transform:translateY(2px)}}
+.ohint{color:var(--muted);font-size:14px;padding:12px 4px}
+.ofb{border-radius:14px;padding:14px 16px;margin:10px 0;display:none}
+.ofb.ok{display:block;background:var(--ok-soft);border:2px solid var(--ok)}
+.ofb.warn{display:block;background:var(--warn-soft);border:2px solid var(--warn)}
+.ofb.no{display:block;background:var(--bad-soft);border:2px solid var(--bad)}
+.ofb b{display:block;font-size:17px;margin-bottom:4px}.ofb .s{font:700 17px/1.4 var(--font-id)}
+.oexp{margin-top:10px}.oexp .vw button{background:var(--surface)}
+.oend{text-align:center;padding:24px 0}.oend .big{font:800 44px/1 var(--font-id);margin:0 0 8px}
+
+/* 數字聽力 */
+.listen{display:flex;flex-direction:column;align-items:center;gap:14px;margin:18px 0 8px}
+.spell{min-height:28px;font:700 18px/1.4 var(--font-id);text-align:center}
+.nopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:520px}
+.nbtn{min-height:74px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:800 clamp(22px,6vw,30px)/1 var(--font-id);font-variant-numeric:tabular-nums;cursor:pointer;box-shadow:var(--press);transition:border-color .15s,background .15s}
+.nbtn:hover{border-color:var(--ai)}
+.nbtn.ok{border-color:var(--ok);background:var(--ok-soft)}
+.nbtn.bad{border-color:var(--bad);background:var(--bad-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>聽力與排序實戰</h1>
+<p class="lede">完整保留並升級原版印尼語三大實戰特訓：<b>句子連連看（含自動拆字與問答模式）</b>、<b>144 句排序特訓（LCS 錯一處黃框補救＆拖曳對調）</b>與<b>神經語音數字聽力（1–1,000,000）</b>。</p>
+
+<div class="tabs" id="ptab" role="group" aria-label="實戰模式"></div>
+
+<!-- 1. 句子連連看 -->
+<section id="s-match">
+  <div class="bar"><div class="seg" id="units" role="group" aria-label="句子單元"></div></div>
+  <div class="bar" id="mbar" hidden><div class="seg" id="modes" role="group" aria-label="配對模式"></div></div>
+  <div class="bar"><div class="seg" id="groups" role="group" aria-label="題組"></div></div>
+  <div id="mboard"></div>
+  <div class="vbox" id="vbox"><h3>這組句子的單字解析<small id="vcount"></small></h3><div id="vlist"></div></div>
+  <div class="foot"><span class="stat" id="mst"></span><div class="btns"><button type="button" class="btn" id="mshow">看答案</button><button type="button" class="btn" id="mshuf">重新打亂</button></div></div>
+  <p class="note">點擊左邊印尼語原句（或「對印尼語回答」模式下的右邊答句）立即播放神經語音；每連對一句，下方自動拆出該句每個單字，點單字可單獨發音。數字時間單元的第 11 句本身是答句，配對的是它的問句。</p>
+</section>
+
+<!-- 2. 句型排序 -->
+<section id="s-order" hidden>
+  <div class="ord">
+    <div class="bar">
+      <label for="osel" class="stat">練習範圍</label>
+      <select id="osel">
+        <option value="all">全部句子（144 句）</option>
+        <option value="d3">12/3 考試範圍</option>
+        <option value="d24">12/24 考試範圍</option>
+        <option value="b">基本句型・12/3</option>
+        <option value="n">數字時間・12/3</option>
+        <option value="t">交通問路・12/24</option>
+        <option value="l">生活・12/24</option>
+        <option value="c">課堂筆記問答</option>
+        <option value="w">旅遊課本 W14</option>
+      </select>
+      <span class="stat" id="ocnt" style="margin-left:auto"></span>
+    </div>
+    <div class="obar"><i id="oprog" style="width:0"></i></div>
+    <div id="oplay">
+      <p class="oq" id="otag"></p>
+      <p class="ozh" id="ozh"></p>
+      <div class="oans" id="oans" aria-label="你的答案"></div>
+      <div class="obank" id="obank" aria-label="字卡"></div>
+      <div class="ofb" id="ofb" aria-live="polite"></div>
+      <div class="btns"><button type="button" class="btn" id="oskip">跳過</button><button type="button" class="btn p" id="ochk" style="flex:1" disabled>檢查</button></div>
+    </div>
+    <div class="oend" id="oend" hidden></div>
+    <p class="note">玩法：看中文依序點字卡排出印尼語句子；點上方字卡退回、<b>按住拖曳到另一張字卡上可對調位置</b>。字卡混有 2–3 個干擾字。只錯 1 處會出現黃框可修正一次；答錯的題目會在這一輪最後再考一次。</p>
+  </div>
+</section>
+
+<!-- 3. 數字聽力 -->
+<section id="s-listen" hidden>
+  <div class="bar"><div class="seg" id="nr" role="group" aria-label="數字範圍"></div></div>
+  <div class="listen">
+    <button type="button" class="play" id="nplay" aria-label="播放數字發音">${""}</button>
+    <div class="spell" id="nspell" aria-live="polite"></div>
+    <div class="nopts" id="nopts"></div>
+    <div class="btns"><button type="button" class="btn p" id="nnext">下一題</button><button type="button" class="btn" id="nslow">慢速再聽</button></div>
+    <div class="stat" id="nstat"></div>
+  </div>
+  <p class="note">聽到數字後點出正確答案，答完立即顯示完整印尼語拼法。口訣：<b>belas</b>＝十幾、<b>puluh</b>＝幾十、<b>ratus</b>＝百、<b>ribu</b>＝千、<b>juta</b>＝百萬；開頭的 <b>se-</b> 表示「一」（seratus 100、seribu 1,000、sejuta 1,000,000）。</p>
+</section>
+
+<div class="foot"><span></span><div class="btns"><button type="button" class="btn sm" id="voice"></button></div></div>
+</div>
+<script src="srs.js"></script>
+<script src="common.js"></script>
+<script>
+(async () => {
+  const { $, esc, shuffle } = J;
+  J.nav("practice.html");
+  J.voiceBtn($("#voice"));
+  $("#nplay").innerHTML = J.icon.play;
+
+  let SENTS, VOCAB;
+  try { [SENTS, VOCAB] = await Promise.all([J.data("sentences"), J.data("vocab")]); }
+  catch (e) { $("#mst").textContent = "資料載入失敗，請重新整理頁面。"; return; }
+
+  /* Build word-breakdown dictionary from vocab + extraDict */
+  const DICT = {};
+  const addDict = (word, zh, f) => {
+    const k = word.toLowerCase().replace(/[?!.,]/g, "").replace(/\s*\/\s*/g, "/").trim();
+    (DICT[k] = DICT[k] || []).push({ w: word, z: zh, f });
+    if (k.includes("/")) word.split("/").map(x => x.trim()).filter(Boolean).forEach(o => {
+      const kk = o.toLowerCase().replace(/[?!.,]/g, "").trim();
+      (DICT[kk] = DICT[kk] || []).push({ w: o, z: zh, f });
+    });
+  };
+  VOCAB.forEach(w => addDict(w.e, w.m, w.f));
+  (SENTS.extraDict || []).forEach(w => addDict(w[0], w[1], "x"));
+  if (DICT["mi/mie"]) DICT["mi"] = DICT["mie"] = DICT["mi/mie"];
+  const look = (k, f) => { const e = DICT[k]; if (!e) return null; return e.find(x => x.f === f) || e[0]; };
+  function splitSent(sent, f) {
+    const t = sent.replace(/[?!.,()＝=\/]/g, " ").split(/\s+/).filter(Boolean), out = [], seen = new Set();
+    const push = (w, z) => { const k = w.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push([w, z]); } };
+    for (let i = 0; i < t.length;) {
+      let hit = null;
+      for (let n = 3; n >= 1 && !hit; n--) {
+        if (i + n > t.length) continue;
+        const k = t.slice(i, i + n).join(" ").toLowerCase();
+        const e = look(k, f);
+        if (e) hit = [e, n];
+      }
+      if (hit) { push(hit[0].w, hit[0].z); i += hit[1]; continue; }
+      const w = t[i], lw = w.toLowerCase();
+      if (lw.endsWith("nya")) {
+        const b = look(lw.slice(0, -3), f);
+        if (b) { push(b.w, b.z); push("-nya", (look("-nya", f) || { z: "它的／那個" }).z); i++; continue; }
+      }
+      push(w, "（詞根／專名）"); i++;
+    }
+    return out;
+  }
+
+  let tab = "match";
+  const h = location.hash.slice(1).toLowerCase();
+  if (h === "order" || h === "listen" || h === "match") tab = h;
+
+  /* ---------- 1. 句子連連看 ---------- */
+  const U = SENTS.units;
+  let u = 0, mmode = "zh", grp = 0, doneGroups = {}, vcards = [], curMatch = null;
+  const nG = uu => Math.ceil(U[uu].q.length / 5);
+  const bounds = (uu, k) => { const n = U[uu].q.length, m = nG(uu); return [Math.round(k * n / m), Math.round((k + 1) * n / m)]; };
+  const gkey = (uu = u, m = mmode, gg = grp) => `${uu}:${m}:${gg}`;
+
+  function renderVcards() {
+    $("#vcount").textContent = vcards.length ? `已連對 ${vcards.length} 句` : "";
+    $("#vlist").innerHTML = vcards.length ? vcards.map(c => `<div class="vc"><div class="s">${esc(c.s)}</div><div class="s2">${esc(c.z)}</div><div class="vw">${c.w.map(w => `<button type="button" data-say="${esc(w[0])}"><b>${esc(w[0])}</b><span>${esc(w[1])}</span></button>`).join("")}</div></div>`).join("")
+      : `<p class="vhint">連對一句，這句裡的單字就會出現在這裡。點單字可以聽發音。</p>`;
+  }
+  $("#vlist").addEventListener("click", e => { const b = e.target.closest("button[data-say]"); if (b) J.say(b.dataset.say, J.tapRate(b)); });
+
+  function addVcard(q, uf) {
+    const ans = mmode === "ans" && U[u].ans;
+    const sent = ans ? `${q[0]}  →  ${q[2]}` : q[0];
+    if (vcards.some(c => c.s === sent)) return;
+    const ws = splitSent(q[0], uf);
+    if (ans && q[2]) splitSent(q[2], uf).forEach(w => { if (!ws.some(v => v[0].toLowerCase() === w[0].toLowerCase())) ws.push(w); });
+    vcards.unshift({ s: sent, z: q[1], w: ws });
+    renderVcards();
+  }
+
+  function renderMatchControls() {
+    $("#units").innerHTML = U.map((x, i) => {
+      const allDone = [...Array(nG(i)).keys()].every(k => doneGroups[gkey(i, "zh", k)]);
+      return `<button type="button" data-u="${i}" aria-pressed="${i === u}" class="${allDone ? "done" : ""}">${esc(x.name)}${x.date ? ` <span class="tag ${x.date === "12/24" ? "ex24" : "ex3"}" style="margin-left:3px">${x.date}</span>` : ""}<i class="d"></i></button>`;
+    }).join("");
+    $("#mbar").hidden = !U[u].ans;
+    if (U[u].ans) {
+      $("#modes").innerHTML = [["zh", "對中文翻譯"], ["ans", "對印尼語回答"]].map(([k, lb]) => {
+        const allDone = [...Array(nG(u)).keys()].every(g => doneGroups[gkey(u, k, g)]);
+        return `<button type="button" data-m="${k}" aria-pressed="${k === mmode}" class="${allDone ? "done" : ""}">${lb}<i class="d"></i></button>`;
+      }).join("");
+    }
+    $("#groups").innerHTML = [...Array(nG(u)).keys()].map(k => {
+      const [a, b] = bounds(u, k);
+      return `<button type="button" data-g="${k}" aria-pressed="${k === grp}" class="${doneGroups[gkey(u, mmode, k)] ? "done" : ""}">第 ${a + 1}–${b} 句<i class="d"></i></button>`;
+    }).join("");
+  }
+
+  function nextMatchStep() {
+    if (grp < nG(u) - 1) return [u, mmode, grp + 1, "下一組"];
+    if (U[u].ans && mmode === "zh") return [u, "ans", 0, "換「對印尼語回答」模式"];
+    const nu = (u + 1) % U.length;
+    return [nu, "zh", 0, "下一單元：" + U[nu].name];
+  }
+
+  function setupSentenceMatch() {
+    renderMatchControls();
+    vcards = []; renderVcards();
+    const [a, b] = bounds(u, grp);
+    const slice = U[u].q.slice(a, b);
+    const ansMode = mmode === "ans" && U[u].ans;
+    const ns = nextMatchStep();
+    let miss = 0;
+    curMatch = J.match($("#mboard"), slice.map(q => ({
+      item: q,
+      l: esc(q[0]),
+      r: esc(ansMode ? q[2] : q[1])
+    })), {
+      lh: "印尼語原句",
+      rh: ansMode ? "印尼語回答（或對應句）" : "中文意思",
+      rid: ansMode,
+      nextLabel: ns[3],
+      onCardClick: (p, side) => {
+        if (side === "l") J.say(p.item[0]);
+        else if (ansMode && p.item[2]) J.say(p.item[2]);
+      },
+      onMatch: (p, ok, side) => {
+        if (ok) {
+          if (side !== "l") J.say(p.item[0]);
+          addVcard(p.item, U[u].id);
+          J.fish && J.fish.track("pair");
+        } else {
+          miss++;
+        }
+        $("#mst").innerHTML = `這組連錯 <b>${miss}</b> 次`;
+      },
+      onDone: () => {
+        doneGroups[gkey()] = 1;
+        renderMatchControls();
+        J.fish && J.fish.track("matchGroup");
+      },
+      next: () => { u = ns[0]; mmode = U[u].ans ? ns[1] : "zh"; grp = ns[2]; setupSentenceMatch(); },
+      again: m2 => { curMatch = m2; vcards = []; renderVcards(); }
+    });
+    $("#mst").textContent = `${U[u].name}・第 ${a + 1}–${b} 句`;
+    $("#mshow").onclick = () => { curMatch.reveal(); slice.slice().reverse().forEach(q => addVcard(q, U[u].id)); };
+  }
+  $("#units").addEventListener("click", e => { const b = e.target.closest("button[data-u]"); if (!b) return; u = +b.dataset.u; mmode = "zh"; grp = 0; setupSentenceMatch(); });
+  $("#modes").addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (!b) return; mmode = b.dataset.m; setupSentenceMatch(); });
+  $("#groups").addEventListener("click", e => { const b = e.target.closest("button[data-g]"); if (!b) return; grp = +b.dataset.g; setupSentenceMatch(); });
+  $("#mshuf").addEventListener("click", setupSentenceMatch);
+
+  /* ---------- 2. 句型排序（保留完整 LCS 黃框補救＆拖曳對調） ---------- */
+  const OD = SENTS.order;
+  const EXAM = SENTS.exams || {};
+  const PROPER = new Set(["taiwan", "indonesia", "bandung", "november", "desember", "senin", "ac", "pak", "bu", "ibu", "budi", "matahari"]);
+  const otok = s => s.replace(/[?.!,]/g, " ").split(/\s+/).filter(Boolean);
+  const oshow = w => PROPER.has(w.toLowerCase()) ? (w.toLowerCase() === "ac" ? "AC" : w) : w.toLowerCase();
+  let ostart = 0, osc = "all", oqueue = [], ocur = null, odone = 0, ototal = 0, ofirst = 0, omissed = [], ostate = "play";
+  const oin = (q, sc) => sc === "all" || sc === q[0] || (sc === "d3" && EXAM[q[0]] === "12/3") || (sc === "d24" && EXAM[q[0]] === "12/24");
+
+  function oround(list) {
+    const cand = list || OD.filter(q => oin(q, osc));
+    $("#ocnt").innerHTML = `範圍共 <b>${cand.length}</b> 句`;
+    const pool = list ? cand : shuffle(cand).slice(0, 10);
+    oqueue = pool.map(q => ({ q, retry: false }));
+    ototal = oqueue.length; ostart = ototal; odone = 0; ofirst = 0; omissed = [];
+    $("#oend").hidden = true; $("#oplay").hidden = false;
+    onext();
+  }
+  function onext() {
+    $("#oprog").style.width = (ototal ? odone / ototal * 100 : 0) + "%";
+    if (!oqueue.length) { oend(); return; }
+    ocur = oqueue.shift(); const q = ocur.q;
+    const toks = otok(q[2]).map(oshow), low = new Set(toks.map(t => t.toLowerCase()));
+    const others = shuffle([...new Set(OD.filter(x => x[0] === q[0] && x !== q).flatMap(x => otok(x[2]).map(oshow)))].filter(t => !low.has(t.toLowerCase())));
+    const nd = toks.length <= 2 ? 2 : 3;
+    ocur.tiles = shuffle([...toks, ...others.slice(0, nd)]).map((w, i) => ({ w, i, used: false }));
+    ocur.ans = [];
+    const scopeName = SENTS.scopes[q[0]] || q[0];
+    $("#otag").innerHTML = `<span>${esc(scopeName)}</span>${q[4] ? `<span class="tag">示範句</span>` : ""}${ocur.retry ? `<span class="tag bad">再練一次</span>` : ""}${EXAM[q[0]] ? `<span class="tag ${EXAM[q[0]] === "12/24" ? "ex24" : "ex3"}">${EXAM[q[0]]} 考</span>` : ""}`;
+    $("#ozh").textContent = q[1];
+    $("#ofb").className = "ofb"; $("#ofb").innerHTML = "";
+    ostate = "play";
+    orender();
+  }
+  function orender() {
+    $("#oans").innerHTML = ocur.ans.length
+      ? ocur.ans.map((i, k) => `<button type="button" class="tile placed ${ostate === "fb" && ocur.res === "ok" ? "good" : ""} ${ocur.mark && ocur.warn && ocur.warn.has(i) ? ocur.mark : ""}" style="${ostate === "fb" && ocur.res === "ok" ? `animation-delay:${k * 80}ms` : ""}" data-a="${i}" aria-label="${esc(ocur.tiles[i].w)}，點一下退回">${esc(ocur.tiles[i].w)}</button>`).join("")
+      : `<span class="ohint">點下方字卡排成句子；排上來的字卡點一下退回、按住拖曳可對調</span>`;
+    $("#obank").innerHTML = ocur.tiles.map(t => `<button type="button" class="tile ${t.used ? "used" : ""} ${ocur.mark && ocur.warn && ocur.warn.has(t.i) && !t.used ? ocur.mark : ""}" data-b="${t.i}" ${t.used || ostate !== "play" ? 'tabindex="-1"' : ""}>${esc(t.w)}</button>`).join("");
+    $("#ochk").disabled = ostate === "play" && !ocur.ans.length;
+    $("#ochk").textContent = ostate === "play" ? "檢查" : "繼續";
+    $("#oskip").hidden = ostate !== "play";
+  }
+  $("#obank").addEventListener("click", e => {
+    const b = e.target.closest(".tile"); if (!b || ostate !== "play") return;
+    const t = ocur.tiles[+b.dataset.b]; if (t.used) return;
+    t.used = true; ocur.ans.push(t.i); orender(); J.say(t.w);
+  });
+  $("#oans").addEventListener("click", e => {
+    const b = e.target.closest(".tile"); if (odrag.skip) { odrag.skip = false; return; }
+    if (!b || ostate !== "play") return;
+    const i = +b.dataset.a; ocur.ans = ocur.ans.filter(x => x !== i); ocur.tiles[i].used = false; orender();
+  });
+  const odrag = { el: null, skip: false };
+  $("#oans").addEventListener("pointerdown", e => {
+    const b = e.target.closest(".tile"); if (!b || ostate !== "play") return;
+    odrag.el = b; odrag.id = e.pointerId; odrag.x = e.clientX; odrag.y = e.clientY; odrag.on = false; odrag.over = null;
+  });
+  document.addEventListener("pointermove", e => {
+    const d = odrag; if (!d.el || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.on) { if (Math.hypot(dx, dy) < 8) return; d.on = true; d.el.classList.add("dragging"); try { d.el.setPointerCapture(d.id); } catch (x) {} }
+    e.preventDefault();
+    d.el.style.transform = `translate(${dx}px,${dy}px)`;
+    d.el.style.pointerEvents = "none";
+    const t = document.elementFromPoint(e.clientX, e.clientY);
+    d.el.style.pointerEvents = "";
+    const over = t && t.closest("#oans .tile"), ov = over && over !== d.el ? over : null;
+    if (ov !== d.over) { if (d.over) d.over.classList.remove("drop"); if (ov) ov.classList.add("drop"); d.over = ov; }
+  }, { passive: false });
+  function oendDrag(e) {
+    const d = odrag; if (!d.el || (e && e.pointerId !== d.id)) return;
+    if (d.on) {
+      odrag.skip = true; setTimeout(() => { odrag.skip = false; }, 350);
+      if (d.over) {
+        const a = +d.el.dataset.a, b = +d.over.dataset.a, ia = ocur.ans.indexOf(a), ib = ocur.ans.indexOf(b);
+        if (ia >= 0 && ib >= 0) [ocur.ans[ia], ocur.ans[ib]] = [ocur.ans[ib], ocur.ans[ia]];
+      }
+      orender();
+    }
+    odrag.el = null;
+  }
+  document.addEventListener("pointerup", oendDrag);
+  document.addEventListener("pointercancel", oendDrag);
+
+  function ocheck(skip) {
+    const q = ocur.q;
+    const got = ocur.ans.map(i => ocur.tiles[i].w.toLowerCase()).join(" ");
+    const ok = !skip && [q[2], ...(q[3] || [])].some(s => otok(s).map(w => w.toLowerCase()).join(" ") === got);
+    ocur.res = ok ? "ok" : "no"; ocur.warn = new Set();
+    if (!ok && !skip) {
+      const G = ocur.ans.map(i => ocur.tiles[i].w.toLowerCase()); let best = null;
+      for (const s of [q[2], ...(q[3] || [])]) {
+        const T = otok(s).map(w => w.toLowerCase());
+        const L = Array.from({ length: G.length + 1 }, () => Array(T.length + 1).fill(0));
+        for (let a = G.length - 1; a >= 0; a--) for (let c = T.length - 1; c >= 0; c--) L[a][c] = G[a] === T[c] ? L[a + 1][c + 1] + 1 : Math.max(L[a + 1][c], L[a][c + 1]);
+        const score = L[0][0] * 100 - Math.abs(T.length - G.length);
+        if (!best || score > best.score) {
+          const keepG = new Set(), keepT = new Set(); let a = 0, c = 0;
+          while (a < G.length && c < T.length) {
+            if (G[a] === T[c]) { keepG.add(a); keepT.add(c); a++; c++; }
+            else if (L[a + 1][c] >= L[a][c + 1]) a++; else c++;
+          }
+          best = { score, T, keepG, keepT };
+        }
+      }
+      let wrongPlaced = 0;
+      ocur.ans.forEach((i, k) => { if (!best.keepG.has(k)) { ocur.warn.add(i); wrongPlaced++; } });
+      const need = best.T.filter((_, c) => !best.keepT.has(c));
+      for (const w of need) {
+        const t = ocur.tiles.find(t => !t.used && !ocur.warn.has(t.i) && t.w.toLowerCase() === w);
+        if (t) ocur.warn.add(t.i);
+      }
+      ocur.errs = Math.max(wrongPlaced, need.length);
+    }
+    if (!ok && !skip && ocur.errs === 1 && !ocur.rescued) {
+      ocur.rescued = true; ocur.mark = "warn";
+      $("#ofb").className = "ofb warn";
+      $("#ofb").innerHTML = `<b>差一點！</b>黃框的地方不對，調整後再按一次「檢查」。`;
+      orender(); return;
+    }
+    ocur.mark = ok ? "" : "bad";
+    odone++;
+    if (ok && !ocur.retry && !ocur.rescued) ofirst++;
+    if (!ok) { oqueue.push({ q, retry: true }); ototal++; if (!omissed.includes(q)) omissed.push(q); }
+    const alt = (q[3] || []).length ? `<div style="font-size:14px;margin-top:4px">也可以：${q[3].map(esc).join("／")}</div>` : "";
+    const parts = splitSent(q[2], q[0]);
+    const exp = `<div class="oexp"><div class="stat">單字解析（點單字聽發音）</div><div class="vw">${parts.map(w => `<button type="button" data-say="${esc(w[0])}"><b>${esc(w[0])}</b><span>${esc(w[1])}</span></button>`).join("")}</div></div>`;
+    $("#ofb").className = "ofb " + (ok ? "ok" : "no");
+    $("#ofb").innerHTML = ok ? `<b>${ocur.rescued ? "修正成功，答對了！" : "答對了！"}</b><div class="s">${esc(q[2])}</div>${alt}${exp}`
+      : `<b>${skip ? "跳過，正確答案是：" : "不對喔，正確答案是："}</b><div class="s">${esc(q[2])}</div>${alt}${exp}`;
+    ostate = "fb"; orender(); J.say(q[2]);
+    J.fish && J.fish.track("order", { ok: ok && !ocur.rescued });
+  }
+  $("#ofb").addEventListener("click", e => { const b = e.target.closest("button[data-say]"); if (b) J.say(b.dataset.say, J.tapRate(b)); });
+  $("#ochk").addEventListener("click", () => { if (ostate === "play") { if (ocur.ans.length) ocheck(false); } else onext(); });
+  $("#oskip").addEventListener("click", () => { if (ostate === "play") ocheck(true); });
+  $("#osel").addEventListener("change", e => { osc = e.target.value; oround(); });
+  function oend() {
+    $("#oplay").hidden = true; $("#oend").hidden = false;
+    $("#oend").innerHTML = `<p class="big">${ofirst}/${ostart}</p><p>一次就答對的題數（黃框修正後才對的不算）</p>
+      ${omissed.length ? `<p class="stat">答錯過：${omissed.map(q => esc(q[1])).join("、")}</p>` : "<p>全部一次答對！</p>"}
+      <div class="btns" style="justify-content:center;margin-top:14px"><button type="button" class="btn p" id="oagain">再來一輪（隨機 10 題）</button>${omissed.length ? '<button type="button" class="btn" id="owrong">只練答錯的</button>' : ""}</div>`;
+    $("#oagain").onclick = () => oround();
+    if (omissed.length) { const m = omissed.slice(); $("#owrong").onclick = () => oround(shuffle(m)); }
+  }
+
+  /* ---------- 3. 數字聽力 ---------- */
+  let nr = 0, nAns = 0, nAnswered = false, nOk = 0, nAll = 0;
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const fmtNum = n => n.toLocaleString("en-US");
+  function genNum() {
+    if (nr === 0) return rnd(1, 20);
+    if (nr === 1) return rnd(21, 100);
+    if (nr === 2) return Math.random() < 0.5 ? rnd(1, 9) * 100 : rnd(101, 999);
+    const t = rnd(0, 9);
+    if (t === 0) return 1e6;
+    if (t < 3) return rnd(1, 9) * 1000;
+    if (t < 6) return rnd(10, 99) * 1000 + (Math.random() < 0.5 ? 0 : rnd(1, 9) * 100);
+    return rnd(100, 999) * 1000;
+  }
+  function distractNum(n) {
+    const s = new Set(), add = x => { if (x > 0 && x !== n && x <= 1e6) s.add(x); };
+    const t = Math.floor(n / 10) % 10, o = n % 10;
+    if (n >= 11 && n <= 19) add((n - 10) * 10);
+    if (n < 100 && o === 0 && t > 1) add(10 + t);
+    if (n >= 10 && n < 100) add(o * 10 + t);
+    const step = n >= 1e4 ? 1000 : n >= 1000 ? 100 : n >= 100 ? 10 : 1;
+    add(n + step); add(n - step); add(n + 10 * step); add(n - 10 * step);
+    if (n >= 1000) add(n * 10 > 1e6 ? n / 10 : n * 10);
+    const arr = shuffle([...s]).slice(0, 3);
+    while (arr.length < 3) { const x = genNum(); if (x !== n && !arr.includes(x)) arr.push(x); }
+    return arr;
+  }
+  function nextNum() {
+    nAns = genNum(); nAnswered = false; $("#nspell").textContent = "";
+    $("#nopts").innerHTML = shuffle([nAns, ...distractNum(nAns)]).map(x => `<button type="button" class="nbtn" data-v="${x}">${fmtNum(x)}</button>`).join("");
+    $("#nstat").innerHTML = nAll ? `答對 <b>${nOk}/${nAll}</b>` : "按紅色按鈕聽數字（10 題即達標餵魚）";
+    J.say(J.idn(nAns));
+  }
+  $("#nopts").addEventListener("click", e => {
+    const b = e.target.closest(".nbtn"); if (!b || nAnswered) return;
+    nAnswered = true; nAll++;
+    const ok = +b.dataset.v === nAns; if (ok) nOk++;
+    b.classList.add(ok ? "ok" : "bad");
+    if (!ok) { const r = $(`#nopts [data-v="${nAns}"]`); if (r) r.classList.add("ok"); }
+    $("#nspell").textContent = `${fmtNum(nAns)} ＝ ${J.idn(nAns)}`;
+    $("#nstat").innerHTML = `答對 <b>${nOk}/${nAll}</b>`;
+    J.fish && J.fish.track("num", { ok });
+  });
+  $("#nplay").addEventListener("click", () => J.say(J.idn(nAns)));
+  $("#nslow").addEventListener("click", () => J.say(J.idn(nAns), 0.65));
+  $("#nnext").addEventListener("click", nextNum);
+  J.seg($("#nr"), [["0", "1–20"], ["1", "21–100"], ["2", "百位"], ["3", "千～百萬"]], "0", v => { nr = +v; nextNum(); });
+
+  /* ---------- Tab switching ---------- */
+  function showTab() {
+    J.seg($("#ptab"), [["match", "句子連連看（5 單元）"], ["order", "句型排序（144 句）"], ["listen", "數字聽力（1–百萬）"]], tab, v => { tab = v; showTab(); });
+    $("#s-match").hidden = tab !== "match";
+    $("#s-order").hidden = tab !== "order";
+    $("#s-listen").hidden = tab !== "listen";
+    if (tab === "match") setupSentenceMatch();
+    else if (tab === "order" && !ocur) oround();
+    else if (tab === "listen" && !nAns) nextNum();
+  }
+  showTab();
+})();
+</script>
+</body>
+</html>

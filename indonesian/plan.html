@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>16 週讀書計畫｜印尼語學習站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+.prog{display:flex;align-items:center;gap:12px;margin:14px 0 4px}
+.prog .track{flex:1;height:10px;border-radius:5px;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.prog .track i{display:block;height:100%;background:var(--ok);width:0}
+.ph{font-size:16px;margin:28px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.ph small{font-weight:500;color:var(--muted);font-size:13px}
+.weeks{display:flex;flex-direction:column;gap:10px}
+.wk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start}
+.wk.now{border:2px solid var(--ai);box-shadow:0 0 0 4px var(--ai-soft)}
+.wk.done{opacity:.72}
+.wk .no{display:grid;place-items:center;width:52px;height:52px;border-radius:12px;background:var(--sunk);font:800 20px/1 var(--font-id);font-variant-numeric:tabular-nums}
+.wk.now .no{background:var(--ai);color:var(--ai-ink)}
+.wk.done .no{background:var(--ok-soft);color:var(--ok)}
+.wk .hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}
+.wk .dt{font-weight:700;font-variant-numeric:tabular-nums}
+.wk dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font-size:15px}
+.wk dt{color:var(--muted);font-size:13px;padding-top:2px;white-space:nowrap}
+.wk dd{margin:0}
+.wk .gids{display:flex;flex-wrap:wrap;gap:4px}
+.wk .gids a{font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-variant-numeric:tabular-nums}
+.wk .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+@media(max-width:520px){.wk{grid-template-columns:1fr}.wk .no{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>16 週讀書計畫</h1>
+<p class="lede" id="lede"></p>
+<div class="prog"><span class="stat" id="pt"></span><div class="track"><i id="bar"></i></div></div>
+<div id="list"></div>
+<p class="note">連結魚堡後，週計畫打勾紀錄會隨七次 SRS 與錯字本自動跨裝置雲端同步，且勾選完成當週也會自動觸發魚堡達標餵魚！</p>
+</div>
+<script src="srs.js"></script>
+<script src="common.js"></script>
+<script>
+(async () => {
+  const { $, esc } = J;
+  J.nav("plan.html");
+  let W; try { W = await J.data("plan"); } catch (e) { $("#lede").textContent = "資料載入失敗，請重新整理頁面。"; return; }
+  const t = J.today(), now = W.find(w => w.s <= t && t <= w.e), first = W[0];
+  const phases = [...new Set(W.map(w => w.ph))];
+  const dFinal = J.daysTo(J.EXAM_FINAL);
+  $("#lede").innerHTML = now
+    ? `今天是第 <b>${now.n}</b> 週（${now.s.slice(5)}–${now.e.slice(5)}）${dFinal >= 0 ? `，距離 12/24 期末考還有 <b>${dFinal}</b> 天` : ""}。`
+    : t < first.s ? `計畫從 ${first.s} 開始，還有 ${J.daysTo(first.s)} 天。` : "16 週計畫已完成，可隨時回顧任一週內容！";
+
+  function render() {
+    const done = J.planDone();
+    const n = Object.keys(done).length;
+    $("#pt").innerHTML = `已完成 <b>${n}/${W.length}</b> 週`;
+    $("#bar").style.width = (n / W.length * 100) + "%";
+    $("#list").innerHTML = phases.map(ph => {
+      const ws = W.filter(w => w.ph === ph);
+      return `<h2 class="ph">${esc(ph)}<small>第 ${ws[0].n}–${ws[ws.length - 1].n} 週</small></h2><div class="weeks">` + ws.map(w => {
+        const d = !!done[w.n], cur = now && now.n === w.n;
+        return `<article class="card wk ${cur ? "now" : ""} ${d ? "done" : ""}" id="w${w.n}">
+          <div class="no" aria-hidden="true">${w.n}</div>
+          <div>
+            <div class="hd"><span class="dt">第 ${w.n} 週・${w.s.slice(5).replace("-", "/")}–${w.e.slice(5).replace("-", "/")}${cur ? ` <span class="tag">本週</span>` : ""}</span>
+            <label class="chk"><input type="checkbox" data-n="${w.n}" ${d ? "checked" : ""}> 完成</label></div>
+            <dl>
+              <dt>單字範圍</dt><dd>${esc(w.v)}${w.vn && w.vn !== "0" ? `（${esc(w.vn)} 字）` : ""}</dd>
+              <dt>文法重點</dt><dd>${w.g.length ? `<span class="gids">${w.g.map(g => `<a href="grammar.html#${g}">${g}</a>`).join("")}</span>` : "—"}</dd>
+              <dt>句型實戰</dt><dd>${esc(w.drill)}</dd>
+              <dt>聽力任務</dt><dd>${esc(w.listen)}</dd>
+            </dl>
+          </div>
+          <div class="act">
+            ${w.vn && w.vn !== "0" ? `<a class="btn sm p" href="vocab.html#w${w.n}">練本週單字</a>` : ""}
+            ${w.g.length ? `<a class="btn sm" href="grammar.html#${w.g[0]}">本週文法</a>` : ""}
+            <a class="btn sm" href="practice.html#order">句型排序</a>
+          </div>
+        </article>`;
+      }).join("") + `</div>`;
+    }).join("");
+  }
+  $("#list").addEventListener("change", e => {
+    const c = e.target.closest("input[data-n]"); if (!c) return;
+    J.setPlanWeek(c.dataset.n, c.checked);
+    if (c.checked) J.fish && J.fish.track("plan", { week: c.dataset.n });
+    else J.fish && J.fish.scheduleCloudSync();
+    render();
+  });
+  window.addEventListener("indo-cloud-sync", render);
+  render();
+  if (now) { const el = document.getElementById("w" + now.n); if (el) el.scrollIntoView({ block: "center" }); }
+})();
+</script>
+</body>
+</html>

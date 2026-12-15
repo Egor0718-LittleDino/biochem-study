@@ -47,6 +47,8 @@
 <p class="lede">完整收錄 115-1 初級醫用印尼語 A1–B2 核心詞庫（含 12/3・12/24 考試範圍、課堂筆記、旅遊課本 W14 與醫用擴充），附預錄神經語音、例句詳解與<b>詞綴詞族變化系統</b>。<br>
 <b>七次複習：</b>第一次答對就算背過，之後第 1、2、3、7、14、21、30 天會出現在「今日複習」；到期答錯這次不算、隔天再考。完成 7 次移到「溫故知新」，不再主動出現。</p>
 
+<div class="mast-strip" id="mast-strip" aria-live="polite"></div>
+
 <div class="bar scope">
   <div class="seg" id="lv" role="group" aria-label="範圍與級數"></div>
   <select id="wk" aria-label="週次或分類"></select>
@@ -122,6 +124,17 @@
   let ALL = [], EX = {};
   try { [ALL, EX] = await Promise.all([J.data("vocab"), J.data("examples")]); }
   catch (e) { $("#pc").textContent = "資料載入失敗，請重新整理頁面。"; return; }
+  J._vocabTotal = ALL.length;
+
+  function renderMastStrip() {
+    const ms = J.vocabMasteryStats(ALL);
+    const wb = Object.keys(J.wrong()).length;
+    const gPct = Math.min(100, (ms.grad / Math.max(1, ms.total)) * 100);
+    const lPct = Math.min(100 - gPct, (ms.learning / Math.max(1, ms.total)) * 100);
+    $("#mast-strip").innerHTML = `<span><b>7 次精熟掌握量：</b><b style="color:var(--ok)">${ms.grad}</b> / ${ms.total} 字（${ms.masteredPct}%）</span>
+      <span class="cefr-track" title="綠＝7次精熟畢業・紅＝1~6次複習中"><span class="g" style="width:${gPct.toFixed(1)}%"></span><span class="l" style="width:${lPct.toFixed(1)}%"></span></span>
+      <span class="stat">複習中 <b>${ms.learning}</b>・今日到期 <b>${ms.due}</b>・錯字本 <b>${wb}</b></span>`;
+  }
 
   const S = J.srs, MAP = new Map();
   ALL.forEach(w => { const k = J.key(w); if (!MAP.has(k)) MAP.set(k, w); });
@@ -212,8 +225,12 @@
     if (res === "review") { const s = S.get(J.key(w)); J.toast(`完成第 ${s.n}/${S.TOTAL} 次複習・下次 ${s.d.slice(5).replace("-", "/")}`); }
     else if (res === "graduate" || res === "miss") J.toast(J.srsMsg(res));
     if (res && res !== "early" && res !== "old-ok" && res !== "old-miss") renderScope();
+    renderMastStrip();
     qstat();
-    J.fish && J.fish.track("vocab", { ok });
+    if (J.fish) {
+      J.fish.track("vocab", { ok });
+      if (mode === "listen") J.fish.track("listen", { ok });
+    }
   }
   function distract(ans, n, field, okFn) {
     const src = (base().length >= 30 ? base() : ALL).filter(w => J.key(w) !== J.key(ans) && J.zkey(w.m) !== J.zkey(ans.m) && w[field] !== ans[field] && (!okFn || okFn(w)));
@@ -347,7 +364,7 @@
       $("#lp").onclick = () => J.sayWord(w);
       $("#ls").onclick = () => J.sayWord(w, 0.65);
       J.sayWord(w);
-      $("#qnote").textContent = "點紅色圓鈕重播，點「慢速再聽」降速確認每個音節。";
+      $("#qnote").textContent = "點紅色圓鈕重播，點「慢速再聽」降速確認每個音節。非數字單字聽力題已同步計入魚堡「聽力」達標與七次精熟系統！";
     }
   }
   $("#qnext").addEventListener("click", newQ);
@@ -456,8 +473,9 @@
     else { qstat(); newQ(); }
   }
 
-  window.addEventListener("indo-cloud-sync", () => { renderScope(); if (mode === "list") renderList(); });
+  window.addEventListener("indo-cloud-sync", () => { renderScope(); renderMastStrip(); if (mode === "list") renderList(); });
   renderScope();
+  renderMastStrip();
   restart();
 })();
 </script>

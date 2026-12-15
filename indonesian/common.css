@@ -211,3 +211,30 @@ span.mic{pointer-events:none}
 .vcard-quick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
 .vcard-quick span{font-size:13px;background:var(--sunk);border-radius:8px;padding:3px 8px;font-family:var(--font-id)}
 .vcard-quick span b{font-family:var(--font-body);font-size:11.5px;color:var(--muted);margin-right:4px}
+
+/* 七次精熟系統 × 掌握單字量儀表板 */
+.mast-panel{margin-top:16px}
+.mast-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 14px}
+@media(max-width:640px){.mast-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mkpi{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+.mkpi .kl{font-size:12px;font-weight:700;color:var(--muted)}
+.mkpi .kv{font:800 24px/1.15 var(--font-id);font-variant-numeric:tabular-nums;margin:4px 0 2px;color:var(--ink)}
+.mkpi.ok .kv{color:var(--ok)}.mkpi.ai .kv{color:var(--ai)}
+.mkpi .ks{font-size:12px;color:var(--muted)}
+.mast-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media(max-width:720px){.mast-grid{grid-template-columns:1fr}}
+.funnel{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;align-items:end;min-height:112px;padding-top:10px}
+@media(max-width:520px){.funnel{gap:4px}}
+.fcol{display:flex;flex-direction:column;align-items:center;gap:4px}
+.fcol .fn{font:700 11.5px/1 var(--font-id);color:var(--ink);font-variant-numeric:tabular-nums}
+.fcol .fbar{width:100%;max-width:34px;min-height:5px;border-radius:6px 6px 2px 2px;background:var(--line);transition:height .25s ease}
+.fcol .fl{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+.fcol.grad .fn,.fcol.grad .fl{color:var(--ok);font-weight:800}
+.cefr-rows{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.cefr-row{display:flex;flex-direction:column;gap:4px}
+.cefr-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px}
+.cefr-track{height:10px;border-radius:999px;background:var(--sunk);border:1px solid var(--line);overflow:hidden;display:flex}
+.cefr-track .g{height:100%;background:var(--ok);transition:width .25s ease}
+.cefr-track .l{height:100%;background:color-mix(in srgb,var(--ai) 55%,transparent);transition:width .25s ease}
+.mast-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin:10px 0 4px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line);box-shadow:var(--shadow);font-size:13.5px}
+.mast-strip .cefr-track{flex:1;min-width:120px;max-width:220px}

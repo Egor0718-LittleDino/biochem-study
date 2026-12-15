@@ -109,17 +109,30 @@
   </div>
 </section>
 
-<!-- 3. 數字聽力 -->
+<!-- 3. 聽力特訓（數字＋單字聽音選中文，皆計入魚堡聽力題） -->
 <section id="s-listen" hidden>
-  <div class="bar"><div class="seg" id="nr" role="group" aria-label="數字範圍"></div></div>
-  <div class="listen">
-    <button type="button" class="play" id="nplay" aria-label="播放數字發音">${""}</button>
-    <div class="spell" id="nspell" aria-live="polite"></div>
-    <div class="nopts" id="nopts"></div>
-    <div class="btns"><button type="button" class="btn p" id="nnext">下一題</button><button type="button" class="btn" id="nslow">慢速再聽</button></div>
-    <div class="stat" id="nstat"></div>
+  <div class="bar"><div class="seg" id="lmode" role="group" aria-label="聽力題型"></div></div>
+  <div id="l-num">
+    <div class="bar"><div class="seg" id="nr" role="group" aria-label="數字範圍"></div></div>
+    <div class="listen">
+      <button type="button" class="play" id="nplay" aria-label="播放數字發音"></button>
+      <div class="spell" id="nspell" aria-live="polite"></div>
+      <div class="nopts" id="nopts"></div>
+      <div class="btns"><button type="button" class="btn p" id="nnext">下一題</button><button type="button" class="btn" id="nslow">慢速再聽</button></div>
+      <div class="stat" id="nstat"></div>
+    </div>
+    <p class="note">聽到數字後點出正確答案，答完立即顯示完整印尼語拼法。口訣：<b>belas</b>＝十幾、<b>puluh</b>＝幾十、<b>ratus</b>＝百、<b>ribu</b>＝千、<b>juta</b>＝百萬；開頭的 <b>se-</b> 表示「一」（seratus 100、seribu 1,000、sejuta 1,000,000）。</p>
   </div>
-  <p class="note">聽到數字後點出正確答案，答完立即顯示完整印尼語拼法。口訣：<b>belas</b>＝十幾、<b>puluh</b>＝幾十、<b>ratus</b>＝百、<b>ribu</b>＝千、<b>juta</b>＝百萬；開頭的 <b>se-</b> 表示「一」（seratus 100、seribu 1,000、sejuta 1,000,000）。</p>
+  <div id="l-word" hidden>
+    <div class="bar">
+      <label for="lwlv" class="stat">級數</label><select id="lwlv"></select>
+      <label for="lwsc" class="stat">範圍</label><select id="lwsc"></select>
+      <span class="stat" id="lwcnt" style="margin-left:auto"></span>
+    </div>
+    <div class="quiz" id="lwbox"></div>
+    <div class="foot"><span class="stat" id="lwst"></span><div class="btns"><button type="button" class="btn" id="lwskip">跳過</button><button type="button" class="btn p" id="lwnext">下一題</button></div></div>
+    <p class="note">非數字印尼文單字聽音選中文：每作答一題都會<b>同步計入魚堡「聽力」目標進度</b>，並同步記錄至<b>七次精熟複習系統</b>與錯字本！</p>
+  </div>
 </section>
 
 <div class="foot"><span></span><div class="btns"><button type="button" class="btn sm" id="voice"></button></div></div>
@@ -133,9 +146,10 @@
   J.voiceBtn($("#voice"));
   $("#nplay").innerHTML = J.icon.play;
 
-  let SENTS, VOCAB;
-  try { [SENTS, VOCAB] = await Promise.all([J.data("sentences"), J.data("vocab")]); }
+  let SENTS, VOCAB, EX = {};
+  try { [SENTS, VOCAB, EX] = await Promise.all([J.data("sentences"), J.data("vocab"), J.data("examples")]); }
   catch (e) { $("#mst").textContent = "資料載入失敗，請重新整理頁面。"; return; }
+  J._vocabTotal = VOCAB.length;
 
   /* Build word-breakdown dictionary from vocab + extraDict */
   const DICT = {};
@@ -420,7 +434,8 @@
     if (omissed.length) { const m = omissed.slice(); $("#owrong").onclick = () => oround(shuffle(m)); }
   }
 
-  /* ---------- 3. 數字聽力 ---------- */
+  /* ---------- 3. 聽力特訓（數字＋非數字單字，全部計入魚堡聽力題） ---------- */
+  let lSub = "num";
   let nr = 0, nAns = 0, nAnswered = false, nOk = 0, nAll = 0;
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const fmtNum = n => n.toLocaleString("en-US");
@@ -461,23 +476,106 @@
     if (!ok) { const r = $(`#nopts [data-v="${nAns}"]`); if (r) r.classList.add("ok"); }
     $("#nspell").textContent = `${fmtNum(nAns)} ＝ ${J.idn(nAns)}`;
     $("#nstat").innerHTML = `答對 <b>${nOk}/${nAll}</b>`;
-    J.fish && J.fish.track("num", { ok });
+    J.fish && J.fish.track("listen", { ok });
   });
   $("#nplay").addEventListener("click", () => J.say(J.idn(nAns)));
   $("#nslow").addEventListener("click", () => J.say(J.idn(nAns), 0.65));
   $("#nnext").addEventListener("click", nextNum);
   J.seg($("#nr"), [["0", "1–20"], ["1", "21–100"], ["2", "百位"], ["3", "千～百萬"]], "0", v => { nr = +v; nextNum(); });
 
+  /* 非數字單字聽音選中文（同步計入魚堡聽力題 + 7 次精熟 SRS） */
+  let lwLv = "all", lwSc = "all", lwQueue = [], lwQ = null, lwOk = 0, lwAll = 0;
+  function fillWordListenSelectors() {
+    const sc = J.srs ? J.srs.counts() : { due: 0 };
+    const wn = Object.keys(J.wrong()).length;
+    $("#lwlv").innerHTML = [
+      ["all", "全部級數"], ["A1", "A1 入門"], ["A2", "A2 基礎"], ["B1", "B1 進階"], ["B2", "B2 中高級"],
+      ["due", `今日複習（${sc.due}）`], ["wrong", `錯字本（${wn}）`]
+    ].map(([k, v]) => `<option value="${k}" ${k === lwLv ? "selected" : ""}>${v}</option>`).join("");
+    $("#lwsc").innerHTML = [
+      ["all", "全部範圍"], ["d3", "12/3 考試"], ["d24", "12/24 考試"],
+      ...Object.entries(SENTS.scopes).map(([k, v]) => [k, v])
+    ].map(([k, v]) => `<option value="${k}" ${k === lwSc ? "selected" : ""}>${v}</option>`).join("");
+  }
+  function wordListenPool() {
+    const wb = J.wrong(), S = J.srs;
+    return VOCAB.filter(w => {
+      if (/[…＝]/.test(w.e) || w.pos === "數") return false;
+      if (lwLv === "due") { if (!S || !S.isDue(J.key(w))) return false; }
+      else if (lwLv === "wrong") { if (!wb[J.key(w)]) return false; }
+      else if (lwLv !== "all" && w.l !== lwLv) return false;
+      if (lwLv !== "due" && S && S.isGrad(J.key(w))) return false;
+      if (lwSc === "d3") return (w.exams || []).includes("12/3");
+      if (lwSc === "d24") return (w.exams || []).includes("12/24");
+      if (lwSc !== "all") return (w.fs || [w.f]).includes(lwSc);
+      return true;
+    });
+  }
+  function nextWordListen() {
+    const pool = wordListenPool();
+    $("#lwcnt").innerHTML = `範圍 <b>${pool.length}</b> 字`;
+    if (!pool.length) {
+      $("#lwbox").innerHTML = `<p class="empty">這個範圍目前沒有可練習的非數字單字。</p>`;
+      lwQ = null; return;
+    }
+    const keys = new Set(pool.map(J.key));
+    lwQueue = lwQueue.filter(w => keys.has(J.key(w)));
+    if (!lwQueue.length) lwQueue = lwLv === "due" ? pool.slice() : shuffle(pool);
+    const w = lwQueue.shift();
+    const dSrc = (pool.length >= 20 ? pool : VOCAB).filter(x => J.key(x) !== J.key(w) && J.zkey(x.m) !== J.zkey(w.m));
+    const ds = [], seenM = new Set([J.zkey(w.m)]);
+    for (const x of shuffle(dSrc)) {
+      if (ds.length >= 3) break;
+      const zm = J.zkey(x.m);
+      if (!seenM.has(zm)) { seenM.add(zm); ds.push(x); }
+    }
+    const os = shuffle([w, ...ds]);
+    const ex = EX[w.e];
+    $("#lwst").innerHTML = lwAll ? `答對 <b>${lwOk}/${lwAll}</b>（已同步計入魚堡聽力題）` : "按 1–4 作答，Enter 下一題";
+    lwQ = J.mcq({
+      box: $("#lwbox"), long: true,
+      promptHTML: `<div class="ask">聽發音選出中文意思（非數字單字・計入魚堡聽力）</div><div class="listen" style="margin:8px 0"><button type="button" class="play" id="lwp" aria-label="播放單字發音">${J.icon.play}</button><button type="button" class="btn sm" id="lws">慢速再聽</button></div>`,
+      options: os.map(x => esc(J.short(x.m))), answer: os.indexOf(w),
+      feedback: () => `<span class="w" lang="id">${esc(w.e)}</span><span class="r">${esc(w.pos)}・${esc(w.l)}</span><p>${esc(w.m)}</p>${ex ? `<p style="font-size:13.5px;color:var(--muted);margin-top:6px">${esc(ex[1])} — ${esc(ex[2])}</p>` : ""}`,
+      onAnswer: ok => {
+        lwAll++; if (ok) { lwOk++; J.markRight(w); } else { J.markWrong(w); }
+        const res = J.srsRecord(w, ok);
+        if (res === "review") { const s = J.srs.get(J.key(w)); J.toast(`完成第 ${s.n}/${J.srs.TOTAL} 次複習・下次 ${s.d.slice(5).replace("-", "/")}`); }
+        else if (res === "graduate" || res === "miss") J.toast(J.srsMsg(res));
+        $("#lwst").innerHTML = `答對 <b>${lwOk}/${lwAll}</b>（已同步計入魚堡聽力題）`;
+        fillWordListenSelectors();
+        J.fish && J.fish.track("listen", { ok });
+      }
+    });
+    $("#lwp").onclick = () => J.sayWord(w);
+    $("#lws").onclick = () => J.sayWord(w, 0.65);
+    J.sayWord(w);
+  }
+  $("#lwlv").addEventListener("change", e => { lwLv = e.target.value; lwQueue = []; nextWordListen(); });
+  $("#lwsc").addEventListener("change", e => { lwSc = e.target.value; lwQueue = []; nextWordListen(); });
+  $("#lwnext").addEventListener("click", nextWordListen);
+  $("#lwskip").addEventListener("click", nextWordListen);
+  J.keys(() => (tab === "listen" && lSub === "word") ? lwQ : null, nextWordListen);
+
+  function showListenSub() {
+    J.seg($("#lmode"), [["num", "數字聽力（1–百萬）"], ["word", "單字聽音選中文（非數字單字）"]], lSub, v => { lSub = v; showListenSub(); });
+    $("#l-num").hidden = lSub !== "num";
+    $("#l-word").hidden = lSub !== "word";
+    if (lSub === "num") { if (!nAns) nextNum(); }
+    else { fillWordListenSelectors(); nextWordListen(); }
+  }
+
   /* ---------- Tab switching ---------- */
   function showTab() {
-    J.seg($("#ptab"), [["match", "句子連連看（5 單元）"], ["order", "句型排序（144 句）"], ["listen", "數字聽力（1–百萬）"]], tab, v => { tab = v; showTab(); });
+    J.seg($("#ptab"), [["match", "句子連連看（5 單元）"], ["order", "句型排序（144 句）"], ["listen", "聽力特訓（數字＋單字）"]], tab, v => { tab = v; showTab(); });
     $("#s-match").hidden = tab !== "match";
     $("#s-order").hidden = tab !== "order";
     $("#s-listen").hidden = tab !== "listen";
     if (tab === "match") setupSentenceMatch();
     else if (tab === "order" && !ocur) oround();
-    else if (tab === "listen" && !nAns) nextNum();
+    else if (tab === "listen") showListenSub();
   }
+  if (location.hash.slice(1).toLowerCase() === "wordlisten") { tab = "listen"; lSub = "word"; }
   showTab();
 })();
 </script>

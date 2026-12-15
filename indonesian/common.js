@@ -115,11 +115,93 @@
     return changed;
   }
 
-  /* 七次間隔複習：單字 + 文法雙軌 SRS */
-  J.srs = window.SRS ? SRS.create("indo") : null;
-  J.gsrs = window.SRS ? SRS.create("indo.g") : null;
+  /* 七次間隔複習（對標日語站 1/2/3/7/14/21/30 天）：單字 + 文法雙軌 SRS
+   * 使用獨立命名空間 indo7，避免與舊版 github.io 單頁版的 indo.srs.v1 ({words, sents}) 格式衝突，並自動遷移舊進度！ */
+  (function migrateLegacyIndoSrs() {
+    try {
+      if (localStorage.getItem("indo7.migrated.v1")) return;
+      const raw = JSON.parse(localStorage.getItem("indo.srs.v1") || "null");
+      if (raw && typeof raw === "object" && raw.words && typeof raw.words === "object") {
+        const cur = JSON.parse(localStorage.getItem("indo7.srs.v1") || "{}");
+        const steps = (window.SRS && SRS.STEPS) || [1, 2, 3, 7, 14, 21, 30];
+        const t = J.today();
+        let added = 0;
+        for (const [k, r] of Object.entries(raw.words)) {
+          if (!r || typeof r !== "object" || cur[k]) continue;
+          const st = Math.max(0, Number(r.stage) || 0);
+          const ok = Number(r.ok) || 0;
+          if (st === 0 && ok === 0) continue;
+          const baseDate = r.lastTs ? (() => { const d = new Date(r.lastTs); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })() : t;
+          const info = { e: r.w || k, m: r.zh || "", pos: "", l: "" };
+          if (st >= 5) {
+            cur[k] = { n: steps.length, L: baseDate, g: t, x: 0, u: r.lastTs || Date.now(), i: info };
+          } else {
+            const n = Math.min(steps.length - 1, st);
+            const nextD = window.SRS ? SRS.create("indo7").addDays(t, n === 0 ? 1 : Math.max(1, steps[n] - (steps[n - 1] || 0))) : t;
+            cur[k] = { n, L: baseDate, d: (r.nextAt && r.nextAt <= Date.now()) ? t : nextD, x: Number(r.wrong) || 0, u: r.lastTs || Date.now(), i: info };
+          }
+          added++;
+        }
+        if (added > 0) localStorage.setItem("indo7.srs.v1", JSON.stringify(cur));
+      }
+      localStorage.setItem("indo7.migrated.v1", "1");
+    } catch (e) {}
+  })();
+
+  J.srs = window.SRS ? SRS.create("indo7") : null;
+  J.gsrs = window.SRS ? SRS.create("indo7.g") : null;
   J.srsRecord = (w, ok) => (J.srs ? J.srs.record(J.key(w), ok, { e: w.e, m: w.m, pos: w.pos || "", l: w.l || "" }) : null);
   J.gsrsRecord = (g, ok) => (J.gsrs && g && g.id ? J.gsrs.record(g.id, ok, { id: g.id, p: g.p || g.id, m: g.m || "", l: g.l || "" }) : null);
+  J.vocabMasteryStats = (vocabList) => {
+    const list = Array.isArray(vocabList) ? vocabList : [];
+    const total = list.length;
+    const S = J.srs;
+    const t = J.today();
+    const db = S ? S.all() : {};
+    const levels = {
+      A1: { total: 0, grad: 0, learning: 0, due: 0 },
+      A2: { total: 0, grad: 0, learning: 0, due: 0 },
+      B1: { total: 0, grad: 0, learning: 0, due: 0 },
+      B2: { total: 0, grad: 0, learning: 0, due: 0 }
+    };
+    let grad = 0, learning = 0, due = 0;
+    const seenKeys = new Set();
+    list.forEach(w => {
+      const k = J.key(w);
+      seenKeys.add(k);
+      const lv = levels[w.l] ? w.l : "A1";
+      levels[lv].total++;
+      const s = db[k];
+      if (!s) return;
+      if (s.g) { grad++; levels[lv].grad++; }
+      else {
+        learning++; levels[lv].learning++;
+        if (s.d <= t) { due++; levels[lv].due++; }
+      }
+    });
+    // Include any extra SRS entries not in list (e.g. legacy words)
+    if (!total && S) {
+      const c = S.counts(t);
+      grad = c.grad; learning = c.learning; due = c.due;
+    } else if (S) {
+      for (const k in db) {
+        if (seenKeys.has(k)) continue;
+        const s = db[k];
+        if (s.g) grad++;
+        else { learning++; if (s.d <= t) due++; }
+      }
+    }
+    const touched = grad + learning;
+    const denom = Math.max(1, total || touched);
+    const buckets = S ? S.buckets() : [0, 0, 0, 0, 0, 0, 0, 0];
+    return {
+      total, grad, learning, due, touched,
+      unseen: Math.max(0, total - touched),
+      masteredPct: Math.round((grad / denom) * 100),
+      touchedPct: Math.round((touched / denom) * 100),
+      buckets, levels
+    };
+  };
   J.srsMsg = res => ({
     learned: "第一次答對，算背過了！明天第 1 次複習",
     review: "完成一輪複習",
@@ -582,12 +664,17 @@
       const vBuckets = J.srs ? J.srs.buckets() : [0, 0, 0, 0, 0, 0, 0, 0];
       const gBuckets = J.gsrs ? J.gsrs.buckets() : [0, 0, 0, 0, 0, 0, 0, 0];
       const srsBuckets = vBuckets.map((v, i) => v + (gBuckets[i] || 0));
+      const vocabTotal = Number(J._vocabTotal) || 1138;
+      const vocabMastered = vSrs.grad;
+      const vocabLearning = vSrs.learning;
+      const vocabMasteredPct = Math.min(100, Math.round((vocabMastered / Math.max(1, vocabTotal)) * 100));
       return {
         ym, mVocab, mVOk, mGram, mGOk, mOrder, mOOk, mNum, mNOk, mDays, mTot, mOk, monthAcc, vocabPct, sentPct,
         wrongCount: wrongList.length, wrongList, wrongSample,
         dueReview: vSrs.due + gSrs.due, vSrs, gSrs, srsBuckets,
         srsLearning: vSrs.learning + gSrs.learning,
-        srsGrad: vSrs.grad + gSrs.grad
+        srsGrad: vSrs.grad + gSrs.grad,
+        vocabTotal, vocabMastered, vocabLearning, vocabMasteredPct
       };
     },
     renderReportCanvas(cv) {
@@ -604,7 +691,7 @@
       ctx.fillText(`魚堡雲端同步圖卡 ・ 更新：${J.today()} ・ 本月練習 ${sum.mDays} 天 ・ 溫故知新畢業 ${sum.srsGrad} 筆`, 20, 51);
       const kpis = [
         { l: "本月答對率", v: sum.monthAcc + "%", s: `${sum.mOk}/${sum.mTot} 題`, c: "#0d7a6f" },
-        { l: "單字掌握度", v: sum.vocabPct + "%", s: `複習中 ${sum.vSrs.learning}・畢業 ${sum.vSrs.grad}`, c: "#c8102e" },
+        { l: "掌握單字量(7次)", v: `${sum.vocabMastered}/${sum.vocabTotal}`, s: `精熟 ${sum.vocabMasteredPct}%・複習中 ${sum.vocabLearning}`, c: "#c8102e" },
         { l: "文法與句型", v: sum.sentPct + "%", s: `複習中 ${sum.gSrs.learning}・排序 ${sum.mOrder}`, c: "#0d7a6f" },
         { l: "今日待複習", v: String(sum.dueReview), s: `錯字本 ${sum.wrongCount}・聽力 ${sum.mNum}`, c: sum.dueReview ? "#c8102e" : "#0d7a6f" }
       ];
@@ -690,7 +777,8 @@
           wrongSample: sum.wrongSample,
           mastery: {
             vocabPct: sum.vocabPct, sentPct: sum.sentPct, dueReview: sum.dueReview, monthAcc: sum.monthAcc,
-            srsLearning: sum.srsLearning, srsGrad: sum.srsGrad, gramDue: sum.gSrs.due, gramGrad: sum.gSrs.grad
+            srsLearning: sum.srsLearning, srsGrad: sum.srsGrad, gramDue: sum.gSrs.due, gramGrad: sum.gSrs.grad,
+            vocabMastered: sum.vocabMastered, vocabLearning: sum.vocabLearning, vocabTotal: sum.vocabTotal, vocabMasteredPct: sum.vocabMasteredPct
           },
           cloud: this.exportCloud(),
           reportImg,
@@ -725,7 +813,7 @@
       } else if (kind === "order") {
         cur.orderCount = (cur.orderCount || 0) + 1;
         if (data.ok) cur.orderCorrect = (cur.orderCorrect || 0) + 1;
-      } else if (kind === "num") {
+      } else if (kind === "num" || kind === "listen") {
         cur.numCount = (cur.numCount || 0) + 1;
         if (data.ok) cur.numCorrect = (cur.numCorrect || 0) + 1;
       } else if (kind === "studyWord" && data.key) {
@@ -817,7 +905,7 @@
       ov.innerHTML = `<div class="fish-sheet" role="dialog" aria-modal="true" aria-label="魚堡同步設定">
         <h3>🐟 連結魚堡（印尼堡自動同步）</h3>
         <p>貼上在 <b>魚堡 App → 印尼語學習站連動</b> 複製的「同步碼」，之後在這裡練單字、文法、連連看、排序或數字聽力達標時，會自動跨裝置同步 <b>七次 SRS、錯字本、16 週計畫</b> 與月報圖到魚堡！</p>
-        <p style="font-size:13px;background:var(--bg);padding:8px 10px;border-radius:10px">本月答對率 <b>${sum.monthAcc}%</b>・單字掌握 <b>${sum.vocabPct}%</b>・文法句型 <b>${sum.sentPct}%</b><br>SRS 複習中 <b>${sum.srsLearning}</b>・溫故知新畢業 <b>${sum.srsGrad}</b>・錯字本 <b>${sum.wrongCount}</b> 字</p>
+        <p style="font-size:13px;background:var(--bg);padding:8px 10px;border-radius:10px">本月答對率 <b>${sum.monthAcc}%</b>・掌握單字量 <b>${sum.vocabMastered}/${sum.vocabTotal}</b> 字（7次精熟 ${sum.vocabMasteredPct}%）<br>單字複習中 <b>${sum.vocabLearning}</b>・文法精熟 <b>${sum.gSrs.grad}</b>・錯字本 <b>${sum.wrongCount}</b> 字</p>
         ${st && st.goal ? `<p style="color:var(--ok);font-weight:600">目前綁定：${J.esc(st.goal.title)}（已餵 ${st.goal.passCount}/${st.goal.total} 次・🐚 ${st.shells || 0}）</p>` : ""}
         ${st && st.error ? `<p style="color:var(--bad);font-weight:600">${J.esc(st.error)}</p>` : ""}
         <input type="text" id="fish-tok-in" value="${J.esc(this.cfg.token || "")}" placeholder="貼上印尼語同步碼（indo_...）" autocomplete="off">

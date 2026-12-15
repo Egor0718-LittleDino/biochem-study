@@ -66,6 +66,28 @@ a.tile:hover{border-color:var(--ai);transform:translateY(-2px)}
 <div class="qhd"><h2>今日學習動線</h2><div class="qprog"><span id="qtxt">計算中…</span><span class="qtrack"><i id="qbar" style="width:0"></i></span></div></div>
 <div class="quest" id="quest"></div>
 
+<section class="mast-panel" id="mast-panel">
+  <h2 class="grp" style="margin-top:24px">七次精熟系統 × 掌握單字量</h2>
+  <div class="mast-kpis" id="mast-kpis"></div>
+  <div class="mast-grid">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0;font-size:1rem">7 次間隔複習記憶漏斗（1・2・3・7・14・21・30 天）</h3>
+        <a class="btn sm p" href="vocab.html#due">立即清複習</a>
+      </div>
+      <div class="funnel" id="mast-funnel"></div>
+      <p class="stat" style="margin:8px 0 0;font-size:12.5px">第一次答對＝背過，之後依 1→2→3→7→14→21→30 天各複習 1 次；到期答錯隔天再考；滿 7 次即畢業計入「已精熟單字量」。</p>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0;font-size:1rem">CEFR 各級掌握單字量</h3>
+        <span class="stat" style="font-size:12px">綠＝7次精熟・紅＝複習中</span>
+      </div>
+      <div class="cefr-rows" id="mast-cefr"></div>
+    </div>
+  </div>
+</section>
+
 <h2 class="grp">練習</h2>
 <div class="grid" id="tiles"></div>
 
@@ -84,9 +106,10 @@ a.tile:hover{border-color:var(--ai);transform:translateY(-2px)}
 (async () => {
   const { $, esc } = J;
   J.nav("index.html");
-  let M, W;
-  try { [M, W] = await Promise.all([J.data("meta"), J.data("plan")]); }
+  let M, W, V;
+  try { [M, W, V] = await Promise.all([J.data("meta"), J.data("plan"), J.data("vocab")]); }
   catch (e) { $("#wk").innerHTML = `<p class="stat">資料載入失敗，請重新整理頁面。</p>`; return; }
+  J._vocabTotal = V.length;
 
   const dFinal = J.daysTo(M.exam_final || J.EXAM_FINAL);
   if (dFinal >= 0) {
@@ -159,6 +182,31 @@ a.tile:hover{border-color:var(--ai);transform:translateY(-2px)}
 
     const nd = Object.keys(done).length;
     const totalGram = Object.values(M.grammar).reduce((a, b) => a + b, 0);
+
+    // 渲染七次精熟系統 × 掌握單字量儀表板
+    const ms = J.vocabMasteryStats(V);
+    $("#mast-kpis").innerHTML = `
+      <div class="mkpi ok"><div class="kl">已精熟單字（7次畢業）</div><div class="kv">${ms.grad}<small style="font-size:14px;font-weight:600;color:var(--muted)"> / ${ms.total}</small></div><div class="ks">精熟率 ${ms.masteredPct}%（溫故知新）</div></div>
+      <div class="mkpi ai"><div class="kl">複習中（1–6次進度）</div><div class="kv">${ms.learning}</div><div class="ks">累計已背 ${ms.touched} 字（${ms.touchedPct}%）</div></div>
+      <div class="mkpi ${ms.due + gsc.due > 0 ? "ai" : "ok"}"><div class="kl">今日到期複習</div><div class="kv">${ms.due + gsc.due}</div><div class="ks">單字 ${ms.due}・文法 ${gsc.due}・明天 ${sc.tomorrow + gsc.tomorrow}</div></div>
+      <div class="mkpi ok"><div class="kl">文法精熟（7次畢業）</div><div class="kv">${gsc.grad}<small style="font-size:14px;font-weight:600;color:var(--muted)"> / ${totalGram}</small></div><div class="ks">文法複習中 ${gsc.learning} 條</div></div>`;
+    const stages = ["初學", "1天", "2天", "3天", "7天", "14天", "21天", "畢業"];
+    const bColors = ["#c8102e", "#d4333d", "#c85038", "#b46a2c", "#8e7b2e", "#5b8244", "#2e7f5c", "#0d7a6f"];
+    const maxB = Math.max(1, ...ms.buckets);
+    $("#mast-funnel").innerHTML = ms.buckets.map((cnt, i) => {
+      const h = cnt > 0 ? Math.max(12, Math.round((cnt / maxB) * 78)) : 5;
+      return `<div class="fcol ${i === 7 ? "grad" : ""}"><span class="fn">${cnt}</span><div class="fbar" style="height:${h}px;background:${cnt > 0 ? bColors[i] : "var(--line)"}"></div><span class="fl">${stages[i]}</span></div>`;
+    }).join("");
+    $("#mast-cefr").innerHTML = ["A1", "A2", "B1", "B2"].map(lv => {
+      const st = ms.levels[lv] || { total: 0, grad: 0, learning: 0, due: 0 };
+      const gp = st.total ? (st.grad / st.total) * 100 : 0;
+      const lp = st.total ? Math.min(100 - gp, (st.learning / st.total) * 100) : 0;
+      return `<div class="cefr-row">
+        <div class="cefr-hd"><span><span class="lv ${lv}">${lv}</span> <b style="margin-left:4px">${st.grad}</b> 精熟・${st.learning} 複習中</span><span class="stat">${st.grad + st.learning} / ${st.total} 字</span></div>
+        <div class="cefr-track"><span class="g" style="width:${gp.toFixed(1)}%"></span><span class="l" style="width:${lp.toFixed(1)}%"></span></div>
+      </div>`;
+    }).join("");
+
     $("#tiles").innerHTML = [
       tile("vocab.html#due", "今日複習", "單字 SRS", sc.due ? `今天有 <b>${sc.due}</b> 個單字到期（預設進入「例句填空」高強度主動回想）` : `今天沒有到期的單字${sc.tomorrow ? `，明天 ${sc.tomorrow} 個` : ""}。第一次答對會自動排進來`, [`複習中 ${sc.learning}`, "1・2・3・7・14・21・30 天"]),
       tile("vocab.html#old", "溫故知新", "已完成 7 次", "完成 7 次複習的單字與文法放在這裡，不再主動跳出，想回顧或重排再點進來", [`單字 ${sc.grad}`, `文法 ${gsc.grad}`]),

@@ -227,148 +227,306 @@
     document.body.appendChild(d);
   };
 
-  /* ---------- 零延遲 Web Audio API 印尼語神經語音引擎 ---------- */
+  /* ---------- 零卡頓標準印尼語神經語音引擎（id-ID-GadisNeural 獨立 MP3 + 數字無縫播放） ---------- */
   let voiceOn = J.load("indo.voice", true), idVoice = null;
-  const pickVoice = () => { try { const v = speechSynthesis.getVoices(); idVoice = v.find(x => /^id|^in[-_]/i.test(x.lang)) || null; } catch (e) {} };
+  const idVoiceScore = v => {
+    const n = (v.name || "").toLowerCase(), l = (v.lang || "").toLowerCase();
+    let s = /^id[-_]id/.test(l) ? 40 : /^id|^in[-_]/.test(l) ? 20 : 0;
+    if (/natural|neural|gadis|ardi/.test(n)) s += 60;
+    if (/online|enhanced|premium/.test(n)) s += 25;
+    if (/google/.test(n)) s += 20;
+    if (/espeak|compact/.test(n)) s -= 40;
+    return s;
+  };
+  const pickVoice = () => {
+    try {
+      const v = speechSynthesis.getVoices().filter(x => /^id|^in[-_]/i.test(x.lang)).sort((a, b) => idVoiceScore(b) - idVoiceScore(a));
+      idVoice = v[0] || null;
+    } catch (e) {}
+  };
   if (window.speechSynthesis) { pickVoice(); try { speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) {} }
   J.hasIdVoice = () => !!idVoice;
 
-  const plain = s => String(s || "").replace(/\s*[\/＝=]\s*/g, ", ").replace(/[()]/g, "").replace(/^-/, "").trim().replace(/\s+/g, " ");
-  const audioPacks = {}, bufs = new Map(), decPending = new Map();
-  let audioCtx = null, activeNodes = [], playSeq = 0, packsReady = false, packsPromise = null;
+  const SPOKEN_OVERRIDES = {
+    "mi / mie": "mi",
+    "Bapak / Pak": "Bapak",
+    "mbak / embak": "mbak",
+    "lalu / kemudian": "lalu",
+    "soto / sup": "soto",
+    "angkot / mikrolet": "angkot",
+    "bajaj / bajai": "bajaj",
+    "UGD / IGD": "i ge de",
+    "(Minta) maaf": "Minta maaf",
+    "Apa saja ＝ Terserah": "Apa saja, terserah",
+    "Nama kamu / Anda siapa?": "Nama kamu siapa?",
+    "Nama saya …": "Nama saya",
+    "Berapa umur …?": "Berapa umur Anda?",
+    "… tahun": "tahun",
+    "Berapa harga …?": "Berapa harganya?",
+    "Dari mana …?": "Dari mana Anda?",
+    "… tinggal di mana?": "Anda tinggal di mana?",
+    "… lahir di mana?": "Anda lahir di mana?",
+    "… orang mana?": "Anda orang mana?",
+    "Saya mau …": "Saya mau",
+    "… kerja atau kuliah?": "Kamu kerja atau kuliah?",
+    "Belum, masih single / jomblo": "Belum, masih jomblo",
+    "Bolehkah … bareng?": "Bolehkah kita bareng?",
+    "-nya": "nya",
+    "-mu": "mu",
+    "Apakah kamu orang Taiwan / Indonesia? ＝ Kamu orang Taiwan / Indonesia tidak (gak)?": "Apakah kamu orang Taiwan? Kamu orang Taiwan tidak?",
+    "Saya bukan orang Taiwan / Indonesia.": "Saya bukan orang Taiwan.",
+    "tidak mau ＝ gak mau": "tidak mau, gak mau",
+    "tidak ada ＝ gak ada": "tidak ada, gak ada",
+    "Kamu bisa naik bus / kereta api / pesawat.": "Kamu bisa naik bus, kereta api, atau pesawat.",
+    "Kalau ke Bandung, naik kereta api (lebih / paling) cepat / lambat / nyaman / enak / bagus.": "Kalau ke Bandung, naik kereta api lebih cepat dan nyaman.",
+    "Apa ini? / Ini apa?": "Apa ini? Ini apa?",
+    "Apa itu? / Itu apa?": "Apa itu? Itu apa?",
+    "Sedang apa? / Lagi apa?": "Sedang apa? Lagi apa?",
+    "Monumen Nasional (Monas)": "Monumen Nasional, Monas",
+    "Daerah Khusus Ibukota Jakarta": "Daerah Khusus Ibu Kota Jakarta"
+  };
+
+  function toSpokenIndonesian(raw) {
+    let s = String(raw || "").trim();
+    if (!s) return "";
+    if (SPOKEN_OVERRIDES[s]) return SPOKEN_OVERRIDES[s];
+    s = s.replace(/\s*[（(][^()（）]*[\u3400-\u9fff][^()（）]*[)）]/g, "");
+    s = s.replace(/[…]+/g, " ").replace(/\.{3,}/g, " ");
+    s = s.replace(/^-+/, "");
+    s = s.replace(/\s*[\/＝=]\s*/g, ", ");
+    s = s.replace(/[()]/g, "");
+    s = s.replace(/\bUGD\s*,\s*IGD\b/gi, "i ge de");
+    s = s.replace(/\bIGD\b/g, "i ge de");
+    s = s.replace(/\bUGD\b/g, "u ge de");
+    s = s.replace(/\bUSG\b/g, "u es ge");
+    s = s.replace(/\bATM\b/g, "a te em");
+    s = s.replace(/\bQRIS\b/g, "kris");
+    s = s.replace(/\bWi-?Fi\b/gi, "wai fai");
+    s = s.replace(/\bW\.?\s*C\.?\b/g, "we se");
+    s = s.replace(/\bH\.?\s*P\.?\b/g, "ha pe");
+    s = s.replace(/\bAC\b/g, "a se");
+    s = s.replace(/\bBundaran HI\b/g, "Bundaran Ha I");
+    s = s.replace(/\bSIM\b/g, "sim");
+    s = s.replace(/\b38,5\b/g, "tiga puluh delapan koma lima");
+    return s.replace(/\s+/g, " ").trim();
+  }
+  J.toSpoken = toSpokenIndonesian;
+
+  /* SHA-1 16 碼檔名計算（支援 HTTPS crypto.subtle 與純 JS 備援，對應 audio/clips/<hash>.mp3） */
+  function sha1HexJs(str) {
+    const bytes = new TextEncoder().encode(str);
+    const len = bytes.length;
+    const words = [];
+    for (let i = 0; i < len; i++) words[i >> 2] = (words[i >> 2] || 0) | (bytes[i] << (24 - (i % 4) * 8));
+    words[len >> 2] = (words[len >> 2] || 0) | (0x80 << (24 - (len % 4) * 8));
+    const totalWords = (((len + 8) >> 6) + 1) << 4;
+    while (words.length < totalWords) words.push(0);
+    words[totalWords - 1] = len * 8;
+    let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+    const w = new Int32Array(80);
+    const rotl = (n, s) => (n << s) | (n >>> (32 - s));
+    for (let i = 0; i < words.length; i += 16) {
+      for (let j = 0; j < 16; j++) w[j] = words[i + j] | 0;
+      for (let j = 16; j < 80; j++) w[j] = rotl(w[j - 3] ^ w[j - 8] ^ w[j - 14] ^ w[j - 16], 1);
+      let a = h0, b = h1, c = h2, d = h3, e = h4;
+      for (let j = 0; j < 80; j++) {
+        let f, k;
+        if (j < 20) { f = (b & c) | (~b & d); k = 0x5a827999; }
+        else if (j < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+        else if (j < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+        else { f = b ^ c ^ d; k = 0xca62c1d6; }
+        const tmp = (rotl(a, 5) + f + e + k + w[j]) | 0;
+        e = d; d = c; c = rotl(b, 30); b = a; a = tmp;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+    }
+    return [h0, h1, h2, h3, h4].map(n => (n >>> 0).toString(16).padStart(8, "0")).join("");
+  }
+  const hashCache = new Map();
+  async function clipHash(text) {
+    const k = "f|" + text;
+    if (hashCache.has(k)) return hashCache.get(k);
+    let h = "";
+    try {
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(k));
+        h = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+      }
+    } catch (e) {}
+    if (!h) h = sha1HexJs(k).slice(0, 16);
+    hashCache.set(k, h);
+    return h;
+  }
+
+  const player = new Audio();
+  player.preload = "auto";
+  const clipBlobCache = new Map();
+  const clipMissing = new Set();
+  const numBlobCache = new Map();
+  let numsPack = null, numsPromise = null;
+  let legacyPacks = null, legacyPromise = null;
+  let playSeq = 0;
   const extAudioStoppers = [];
   J.registerAudioStopper = fn => { if (typeof fn === "function") extAudioStoppers.push(fn); };
 
-  function getCtx() {
-    if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
-    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-    return audioCtx;
+  function b64ToBlobUrl(b64) {
+    const bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([u8], { type: "audio/mpeg" }));
   }
+
+  function loadNumsPack() {
+    if (numsPack) return Promise.resolve(numsPack);
+    if (!numsPromise) {
+      numsPromise = fetch("audio/nums.json").then(r => (r.ok ? r.json() : {})).catch(() => ({})).then(d => { numsPack = d || {}; return numsPack; });
+    }
+    return numsPromise;
+  }
+  function loadLegacyPacks() {
+    if (legacyPacks) return Promise.resolve(legacyPacks);
+    if (!legacyPromise) {
+      legacyPromise = Promise.all(["words", "sents"].map(n => fetch("audio/" + n + ".json").then(r => (r.ok ? r.json() : {})).catch(() => ({}))))
+        .then(([w, s]) => { legacyPacks = Object.assign({}, w, s); return legacyPacks; });
+    }
+    return legacyPromise;
+  }
+  J.preloadAudio = loadNumsPack;
+  J.audioReady = () => true;
+
   function stopAudio(skipExt) {
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    try { player.pause(); player.onended = null; player.onerror = null; } catch (e) {}
     if (!skipExt) extAudioStoppers.forEach(fn => { try { fn(); } catch (e) {} });
-    activeNodes.forEach(({ src, gain }) => {
-      try {
-        if (audioCtx && gain) {
-          const t = audioCtx.currentTime;
-          gain.gain.cancelScheduledValues(t);
-          gain.gain.setValueAtTime(gain.gain.value, t);
-          gain.gain.linearRampToValueAtTime(0, t + 0.012);
-          src.stop(t + 0.016);
-        } else src.stop();
-      } catch (e) {}
-    });
-    activeNodes = [];
   }
   J.stopAudio = stopAudio;
 
-  function preloadAudio() {
-    if (packsPromise) return packsPromise;
-    packsPromise = Promise.all(["words", "sents"].map(n => fetch("audio/" + n + ".json").then(r => (r.ok ? r.json() : {})).catch(() => ({}))))
-      .then(([w, s]) => {
-        Object.assign(audioPacks, w, s);
-        packsReady = Object.keys(audioPacks).length > 0;
-        return audioPacks;
+  function playUrlOnce(url, speed, mySeq) {
+    return new Promise((resolve, reject) => {
+      if (mySeq !== playSeq) return resolve(false);
+      player.onended = () => resolve(true);
+      player.onerror = () => reject(new Error("audio error"));
+      player.src = url;
+      player.currentTime = 0;
+      try { player.preservesPitch = true; player.webkitPreservesPitch = true; } catch (e) {}
+      player.playbackRate = speed;
+      player.defaultPlaybackRate = speed;
+      const p = player.play();
+      if (p && p.catch) p.catch(err => {
+        if (err && (err.name === "AbortError" || err.name === "NotAllowedError")) resolve(false);
+        else reject(err);
       });
-    return packsPromise;
+    });
   }
-  J.preloadAudio = preloadAudio;
-  J.audioReady = () => packsReady;
 
-  function b64ToAb(b64) {
-    const bin = atob(b64), u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    return u8.buffer;
+  async function playClipByHash(h, speed, mySeq) {
+    if (!h || clipMissing.has(h)) return false;
+    let url = clipBlobCache.get(h);
+    if (!url) {
+      try {
+        const res = await fetch("audio/clips/" + h + ".mp3");
+        if (!res.ok) { clipMissing.add(h); return false; }
+        const blob = await res.blob();
+        if (blob.size < 400) { clipMissing.add(h); return false; }
+        url = URL.createObjectURL(blob);
+        clipBlobCache.set(h, url);
+      } catch (e) {
+        return false;
+      }
+    }
+    if (mySeq !== playSeq) return true;
+    try {
+      await playUrlOnce(url, speed, mySeq);
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
-  function decodeKey(k) {
-    if (bufs.has(k)) return Promise.resolve(bufs.get(k));
-    if (decPending.has(k)) return decPending.get(k);
-    const b64 = audioPacks[k]; if (!b64) return Promise.resolve(null);
-    const ctx = getCtx(); if (!ctx) return Promise.resolve(null);
-    const pr = ctx.decodeAudioData(b64ToAb(b64)).then(buf => { bufs.set(k, buf); decPending.delete(k); return buf; }).catch(() => { decPending.delete(k); return null; });
-    decPending.set(k, pr);
-    return pr;
-  }
-  function splitChunks(k) {
-    const toks = k.split(/\s+/).filter(Boolean), out = [];
+
+  function splitNumBlocks(text, pack) {
+    const toks = text.toLowerCase().replace(/[?!.,]+/g, "").split(/\s+/).filter(Boolean);
+    const out = [];
     for (let i = 0; i < toks.length;) {
       let hit = null;
-      for (let n = Math.min(3, toks.length - i); n >= 1; n--) {
+      for (let n = Math.min(2, toks.length - i); n >= 1; n--) {
         const sub = toks.slice(i, i + n).join(" ");
-        if (audioPacks[sub]) { hit = [sub, n]; break; }
+        if (pack[sub]) { hit = [sub, n]; break; }
       }
       if (!hit) return null;
       out.push(hit[0]); i += hit[1];
     }
     return out.length ? out : null;
   }
-  function playBufs(list, rate, mySeq) {
-    if (mySeq !== playSeq || !list.length) return;
-    const ctx = getCtx(); if (!ctx) return;
-    stopAudio();
-    const spd = rate && rate < 0.85 ? 0.78 : 1.0;
-    let t = ctx.currentTime + 0.004;
-    list.forEach((buf, idx) => {
-      const src = ctx.createBufferSource(), gain = ctx.createGain();
-      src.buffer = buf; src.playbackRate.value = spd;
-      const trimStart = buf.duration > 0.25 ? 0.032 : 0;
-      const playDur = Math.max(0.05, (buf.duration - trimStart) / spd);
-      gain.gain.setValueAtTime(1, t);
-      src.connect(gain); gain.connect(ctx.destination);
-      src.start(t, trimStart);
-      activeNodes.push({ src, gain });
-      t += Math.max(0.08, playDur - (idx < list.length - 1 ? (spd < 1 ? 0.02 : 0.085) : 0));
-    });
-  }
 
+  let noVoiceWarned = false;
   J.speak = (text, rate) => {
     if (!voiceOn || !window.speechSynthesis || !text) return;
     if (!idVoice) pickVoice();
+    if (!idVoice) {
+      if (!noVoiceWarned) { noVoiceWarned = true; J.toast("這句真人語音尚在載入，且裝置無印尼語語音包（避免念成英文／中文先略過）"); }
+      return;
+    }
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(plain(text));
-      u.lang = "id-ID";
-      if (idVoice) u.voice = idVoice;
-      u.rate = rate || 0.9;
+      const u = new SpeechSynthesisUtterance(toSpokenIndonesian(text));
+      u.lang = idVoice.lang || "id-ID";
+      u.voice = idVoice;
+      const baseRate = Number(J.load("indo.rate", 1)) || 1;
+      u.rate = Math.max(0.55, Math.min(1.4, (rate && rate < 0.85 ? 0.78 : 0.94) * baseRate));
       speechSynthesis.speak(u);
     } catch (e) {}
   };
 
   J.say = async (text, rate) => {
     if (!voiceOn || !text) return;
+    const spoken = toSpokenIndonesian(text);
+    if (!spoken) return;
     const mySeq = ++playSeq;
     stopAudio();
-    const raw = plain(text); if (!raw) return;
-    const parts = raw.includes("...") ? raw.split("...").map(s => s.trim()).filter(Boolean) : [raw];
-    const ctx = getCtx();
-    if (ctx) {
-      if (!packsReady) await preloadAudio();
+    const baseRate = Number(J.load("indo.rate", 1)) || 1;
+    const speed = Math.max(0.6, Math.min(1.4, (rate && rate < 0.85 ? 0.76 : 1.0) * baseRate));
+
+    // 1. 優先播放標準微軟印尼語神經語音（audio/clips/<sha1>.mp3）：零卡頓、零裁切、保留原音高
+    //    支援大小寫容錯（例如排序字卡小寫 "silakan" 自動對應 "Silakan"）
+    const cands = [...new Set([spoken, spoken.toLowerCase(), spoken.charAt(0).toUpperCase() + spoken.slice(1)])];
+    for (const c of cands) {
+      const h = await clipHash(c);
       if (mySeq !== playSeq) return;
-      const keys = []; let allOk = true;
-      for (const p of parts) {
-        const k = p.toLowerCase();
-        const kNoPunct = k.replace(/[?!.,]+$/g, "");
-        if (audioPacks[k]) keys.push(k);
-        else if (audioPacks[kNoPunct]) keys.push(kNoPunct);
-        else {
-          const ch = splitChunks(kNoPunct);
-          if (ch) keys.push(...ch);
-          else { allOk = false; break; }
-        }
-      }
-      if (allOk && keys.length) {
-        if (keys.every(k => bufs.has(k))) { playBufs(keys.map(k => bufs.get(k)), rate, mySeq); return; }
-        const decoded = (await Promise.all(keys.map(k => decodeKey(k)))).filter(Boolean);
-        if (decoded.length === keys.length) { playBufs(decoded, rate, mySeq); return; }
-      }
+      if (await playClipByHash(h, speed, mySeq)) return;
+      if (mySeq !== playSeq) return;
     }
-    if (mySeq === playSeq) J.speak(raw, rate);
+
+    // 2. 動態數字（1–1,000,000）使用輕量 nums.json 循序無縫播放（原音高不失真）
+    const np = await loadNumsPack();
+    if (mySeq !== playSeq) return;
+    const numParts = splitNumBlocks(spoken, np);
+    if (numParts && numParts.length) {
+      for (const part of numParts) {
+        if (mySeq !== playSeq) return;
+        let u = numBlobCache.get(part);
+        if (!u) { u = b64ToBlobUrl(np[part]); numBlobCache.set(part, u); }
+        try { await playUrlOnce(u, speed, mySeq); } catch (e) { break; }
+      }
+      return;
+    }
+
+    // 3. 備援：舊版預錄語音包（僅在個別 clip 尚未就緒時懶載入）
+    const lp = await loadLegacyPacks();
+    if (mySeq !== playSeq) return;
+    const lk = spoken.toLowerCase(), lkNoP = lk.replace(/[?!.,]+$/g, "");
+    const b64 = lp[lk] || lp[lkNoP];
+    if (b64) {
+      try {
+        let u = clipBlobCache.get("legacy:" + lk);
+        if (!u) { u = b64ToBlobUrl(b64); clipBlobCache.set("legacy:" + lk, u); }
+        await playUrlOnce(u, speed, mySeq);
+        return;
+      } catch (e) {}
+    }
+
+    // 4. 最後備援：僅在裝置有真正印尼語語音時朗讀
+    if (mySeq === playSeq) J.speak(spoken, rate);
   };
   J.sayWord = (w, rate) => J.say(typeof w === "string" ? w : w.e, rate);
-
-  const unlock = () => { getCtx(); preloadAudio(); document.removeEventListener("pointerdown", unlock); };
-  document.addEventListener("pointerdown", unlock, { passive: true });
-  preloadAudio();
 
   J.toast = msg => {
     let t = document.getElementById("j-toast");
@@ -393,6 +551,18 @@
     const set = () => { el.textContent = "發音：" + (voiceOn ? "開" : "關"); el.setAttribute("aria-pressed", voiceOn); };
     set();
     el.addEventListener("click", () => { voiceOn = !voiceOn; J.save("indo.voice", voiceOn); set(); if (!voiceOn) { ++playSeq; stopAudio(); } });
+    const rateSel = document.createElement("select");
+    rateSel.className = "voice-pick";
+    rateSel.setAttribute("aria-label", "印尼語語速");
+    const curRate = Number(J.load("indo.rate", 1)) || 1;
+    rateSel.innerHTML = [[0.78, "語速：慢"], [1, "語速：正常"], [1.15, "語速：快"]].map(([v, lb]) => `<option value="${v}"${curRate === v ? " selected" : ""}>${lb}</option>`).join("");
+    rateSel.addEventListener("change", () => J.save("indo.rate", Number(rateSel.value)));
+    const testBtn = document.createElement("button");
+    testBtn.type = "button";
+    testBtn.className = "btn sm";
+    testBtn.textContent = "試聽腔調";
+    testBtn.addEventListener("click", () => J.say("Selamat pagi! Mari kita belajar bahasa Indonesia bersama."));
+    el.after(rateSel, testBtn);
   };
 
   /* nav */

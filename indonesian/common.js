@@ -312,7 +312,7 @@
   }
   J.toSpoken = toSpokenIndonesian;
 
-  /* SHA-1 16 碼檔名計算（支援 HTTPS crypto.subtle 與純 JS 備援，對應 audio/clips/<hash>.mp3） */
+  /* SHA-1 16 碼檔名計算（支援 HTTPS crypto.subtle 與純 JS 備援，對應 data/audio_index.json 分類路徑） */
   function sha1HexJs(str) {
     const bytes = new TextEncoder().encode(str);
     const len = bytes.length;
@@ -362,36 +362,37 @@
   player.preload = "auto";
   const clipBlobCache = new Map();
   const clipMissing = new Set();
-  const numBlobCache = new Map();
-  let numsPack = null, numsPromise = null;
-  let legacyPacks = null, legacyPromise = null;
+  let audioIndex = null, audioIndexPromise = null;
   let playSeq = 0;
   const extAudioStoppers = [];
   J.registerAudioStopper = fn => { if (typeof fn === "function") extAudioStoppers.push(fn); };
 
-  function b64ToBlobUrl(b64) {
-    const bin = atob(b64), u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    return URL.createObjectURL(new Blob([u8], { type: "audio/mpeg" }));
-  }
-
-  function loadNumsPack() {
-    if (numsPack) return Promise.resolve(numsPack);
-    if (!numsPromise) {
-      numsPromise = fetch("audio/nums.json").then(r => (r.ok ? r.json() : {})).catch(() => ({})).then(d => { numsPack = d || {}; return numsPack; });
+  function loadAudioIndex() {
+    if (audioIndex) return Promise.resolve(audioIndex);
+    if (!audioIndexPromise) {
+      audioIndexPromise = fetch("data/audio_index.json")
+        .then(r => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .then(d => {
+          const dirs = (d && Array.isArray(d.dirs)) ? d.dirs : [];
+          const files = (d && d.files && typeof d.files === "object") ? d.files : {};
+          const nums = new Set((d && Array.isArray(d.nums)) ? d.nums : []);
+          audioIndex = { dirs, files, nums };
+          return audioIndex;
+        });
     }
-    return numsPromise;
+    return audioIndexPromise;
   }
-  function loadLegacyPacks() {
-    if (legacyPacks) return Promise.resolve(legacyPacks);
-    if (!legacyPromise) {
-      legacyPromise = Promise.all(["words", "sents"].map(n => fetch("audio/" + n + ".json").then(r => (r.ok ? r.json() : {})).catch(() => ({}))))
-        .then(([w, s]) => { legacyPacks = Object.assign({}, w, s); return legacyPacks; });
-    }
-    return legacyPromise;
-  }
-  J.preloadAudio = loadNumsPack;
+  J.preloadAudio = loadAudioIndex;
   J.audioReady = () => true;
+
+  function resolveClipPath(h, idx) {
+    const rec = idx && idx.files && idx.files[h];
+    if (!rec) return null;
+    const dir = idx.dirs[rec[0]];
+    if (!dir) return null;
+    return "audio/" + dir + "/" + rec[1] + "_" + h.slice(0, 8) + ".mp3";
+  }
 
   function stopAudio(skipExt) {
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
@@ -418,21 +419,28 @@
     });
   }
 
-  async function playClipByHash(h, speed, mySeq) {
-    if (!h || clipMissing.has(h)) return false;
-    let url = clipBlobCache.get(h);
-    if (!url) {
-      try {
-        const res = await fetch("audio/clips/" + h + ".mp3");
-        if (!res.ok) { clipMissing.add(h); return false; }
-        const blob = await res.blob();
-        if (blob.size < 400) { clipMissing.add(h); return false; }
-        url = URL.createObjectURL(blob);
-        clipBlobCache.set(h, url);
-      } catch (e) {
-        return false;
-      }
+  async function fetchClipUrl(h, idx) {
+    if (!h || clipMissing.has(h)) return null;
+    const cached = clipBlobCache.get(h);
+    if (cached) return cached;
+    const relPath = resolveClipPath(h, idx);
+    if (!relPath) { clipMissing.add(h); return null; }
+    try {
+      const res = await fetch(relPath);
+      if (!res.ok) { clipMissing.add(h); return null; }
+      const blob = await res.blob();
+      if (blob.size < 400) { clipMissing.add(h); return null; }
+      const url = URL.createObjectURL(blob);
+      clipBlobCache.set(h, url);
+      return url;
+    } catch (e) {
+      return null;
     }
+  }
+
+  async function playClipByHash(h, idx, speed, mySeq) {
+    const url = await fetchClipUrl(h, idx);
+    if (!url) return false;
     if (mySeq !== playSeq) return true;
     try {
       await playUrlOnce(url, speed, mySeq);
@@ -442,14 +450,15 @@
     }
   }
 
-  function splitNumBlocks(text, pack) {
+  function splitNumBlocks(text, numSet) {
+    if (!numSet || !numSet.size) return null;
     const toks = text.toLowerCase().replace(/[?!.,]+/g, "").split(/\s+/).filter(Boolean);
     const out = [];
     for (let i = 0; i < toks.length;) {
       let hit = null;
       for (let n = Math.min(2, toks.length - i); n >= 1; n--) {
         const sub = toks.slice(i, i + n).join(" ");
-        if (pack[sub]) { hit = [sub, n]; break; }
+        if (numSet.has(sub)) { hit = [sub, n]; break; }
       }
       if (!hit) return null;
       out.push(hit[0]); i += hit[1];
@@ -485,45 +494,38 @@
     const baseRate = Number(J.load("indo.rate", 1)) || 1;
     const speed = Math.max(0.6, Math.min(1.4, (rate && rate < 0.85 ? 0.76 : 1.0) * baseRate));
 
-    // 1. 優先播放標準微軟印尼語神經語音（audio/clips/<sha1>.mp3）：零卡頓、零裁切、保留原音高
+    const idx = await loadAudioIndex();
+    if (mySeq !== playSeq) return;
+
+    // 1. 優先播放分類後的微軟印尼語神經語音（audio/<cat>/<slug>_<hash8>.mp3）：無損尾端靜音裁切、保留原音高
     //    支援大小寫容錯（例如排序字卡小寫 "silakan" 自動對應 "Silakan"）
     const cands = [...new Set([spoken, spoken.toLowerCase(), spoken.charAt(0).toUpperCase() + spoken.slice(1)])];
     for (const c of cands) {
       const h = await clipHash(c);
       if (mySeq !== playSeq) return;
-      if (await playClipByHash(h, speed, mySeq)) return;
-      if (mySeq !== playSeq) return;
-    }
-
-    // 2. 動態數字（1–1,000,000）使用輕量 nums.json 循序無縫播放（原音高不失真）
-    const np = await loadNumsPack();
-    if (mySeq !== playSeq) return;
-    const numParts = splitNumBlocks(spoken, np);
-    if (numParts && numParts.length) {
-      for (const part of numParts) {
+      if (idx && idx.files[h]) {
+        if (await playClipByHash(h, idx, speed, mySeq)) return;
         if (mySeq !== playSeq) return;
-        let u = numBlobCache.get(part);
-        if (!u) { u = b64ToBlobUrl(np[part]); numBlobCache.set(part, u); }
-        try { await playUrlOnce(u, speed, mySeq); } catch (e) { break; }
       }
-      return;
     }
 
-    // 3. 備援：舊版預錄語音包（僅在個別 clip 尚未就緒時懶載入）
-    const lp = await loadLegacyPacks();
-    if (mySeq !== playSeq) return;
-    const lk = spoken.toLowerCase(), lkNoP = lk.replace(/[?!.,]+$/g, "");
-    const b64 = lp[lk] || lp[lkNoP];
-    if (b64) {
-      try {
-        let u = clipBlobCache.get("legacy:" + lk);
-        if (!u) { u = b64ToBlobUrl(b64); clipBlobCache.set("legacy:" + lk, u); }
-        await playUrlOnce(u, speed, mySeq);
+    // 2. 動態數字（1–1,000,000）直接由 audio/numbers/ 並行預抓後無縫循序播放（零重複打包、零停頓）
+    const numParts = splitNumBlocks(spoken, idx && idx.nums);
+    if (numParts && numParts.length) {
+      const hashes = await Promise.all(numParts.map(p => clipHash(p)));
+      if (mySeq !== playSeq) return;
+      const urls = await Promise.all(hashes.map(h => fetchClipUrl(h, idx)));
+      if (mySeq !== playSeq) return;
+      if (urls.every(Boolean)) {
+        for (const u of urls) {
+          if (mySeq !== playSeq) return;
+          try { await playUrlOnce(u, speed, mySeq); } catch (e) { break; }
+        }
         return;
-      } catch (e) {}
+      }
     }
 
-    // 4. 最後備援：僅在裝置有真正印尼語語音時朗讀
+    // 3. 最後備援：僅在裝置有真正印尼語語音時朗讀
     if (mySeq === playSeq) J.speak(spoken, rate);
   };
   J.sayWord = (w, rate) => J.say(typeof w === "string" ? w : w.e, rate);

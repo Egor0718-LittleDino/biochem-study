@@ -122,7 +122,7 @@ html,body{overflow-x:clip;max-width:100%}
 /* 分生五章主線（免橫拉響應式卡片列） */
 .mb-trail{margin:12px 0 14px}
 .mb-trail-lbl{font-size:.82rem;color:var(--muted);margin:0 0 7px}
-.mb-trail-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.mb-trail-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .mbt-card{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border-radius:10px;
   background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .15s}
 .mbt-card:hover{border-color:var(--accent)}
@@ -468,7 +468,7 @@ mark.kw{background:rgba(240,154,138,.18);color:#ff6b6b;font-weight:700;padding:0
 
 /* 響應式斷點（全裝置維持垂直瀏覽、排版結構不破版） */
 @media (max-width:860px){
-  .mb-trail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mb-trail-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .ppt-grid,.ov-rep-tree,.ov-split-2,.fd-meta{grid-template-columns:1fr}
   .dr-opts{grid-template-columns:1fr}
   .ppt-slide{padding:16px 14px 14px}
@@ -479,7 +479,7 @@ mark.kw{background:rgba(240,154,138,.18);color:#ff6b6b;font-weight:700;padding:0
 }
 @media (max-width:560px){
   main{padding:16px 12px 64px}
-  .mb-trail-grid{grid-template-columns:1fr}
+  .mb-trail-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .dr-mm{grid-template-columns:1fr}
   .fork-pills .fork-pill{flex:1 1 calc(50% - 8px)!important;min-width:120px}
 }
@@ -488,7 +488,7 @@ mark.kw{background:rgba(240,154,138,.18);color:#ff6b6b;font-weight:700;padding:0
 <body>
 <div class="wrap">
 <header class="top">
-  <nav class="site" aria-label="章節"><a class="home" href="index.html">← 總覽</a><span class="grp">生化</span><a href="ch10.html">Ch10</a><a href="ch11.html">Ch11</a><a href="ch12.html">Ch12</a><a href="ch17-18.html">Ch17–18</a><a href="ch21.html">Ch21</a><a href="ch22.html">Ch22</a><a href="ch23.html">Ch23</a><span class="grp">分生</span><a href="ch08.html">Ch8</a><a href="ch09.html">Ch9</a><a href="ch24.html">Ch24</a><a href="ch25.html" aria-current="page">Ch25</a><a href="ch26.html">Ch26</a><span class="grp">題庫</span><a href="natexam.html">國考題</a></nav>
+  <nav class="site" aria-label="章節"><a class="home" href="index.html">← 總覽</a><span class="grp">生化</span><a href="ch10.html">Ch10</a><a href="ch11.html">Ch11</a><a href="ch12.html">Ch12</a><a href="ch17-18.html">Ch17–18</a><a href="ch21.html">Ch21</a><a href="ch22.html">Ch22</a><a href="ch23.html">Ch23</a><span class="grp">分生</span><a href="ch08.html">Ch8</a><a href="ch09.html">Ch9</a><a href="ch24.html">Ch24</a><a href="ch25.html" aria-current="page">Ch25</a><a href="ch26.html">Ch26</a><a href="ch27.html">Ch27</a><span class="grp">題庫</span><a href="natexam.html">國考題</a></nav>
 <h1>Ch25 DNA 複製與修復</h1>
   <p class="lede">互動投影片模式：每頁合併動態圖解、結構化詳解與隨堂練習（自動同步魚堡）；附 94 題等長選項題庫、紅字關鍵字解析與投影片回跳。</p>
   <nav class="views" aria-label="檢視">
@@ -498,13 +498,14 @@ mark.kw{background:rgba(240,154,138,.18);color:#ff6b6b;font-weight:700;padding:0
   </nav>
 </header>
 <section id="view-notes" class="notes">
-<nav class="mb-trail" aria-label="分生五章主線">
-  <div class="mb-trail-lbl">分生五章主線（同一條雙螺旋，五章問五個不同問題）</div>
+<nav class="mb-trail" aria-label="分生六章主線">
+  <div class="mb-trail-lbl">分生六章主線（同一條中心法則，六章串起結構 → 複製 → 轉錄 → 轉譯 → 技術）</div>
   <div class="mb-trail-grid">
     <a class="mbt-card" href="ch08.html"><span class="mbt-ch">Ch8</span><b>核酸這個分子</b><small>鹼基・糖・磷酸 → 雙螺旋</small></a>
     <a class="mbt-card" href="ch24.html"><span class="mbt-ch">Ch24</span><b>在細胞裡怎麼擺</b><small>超螺旋 → 核小體 → TAD</small></a>
     <span class="mbt-card cur" aria-current="page"><span class="mbt-ch">Ch25 · 目前</span><b>細胞怎麼抄與修</b><small>複製叉 → 保真度 → 修復</small></span>
     <a class="mbt-card" href="ch26.html"><span class="mbt-ch">Ch26</span><b>怎麼抄成 RNA</b><small>轉錄 → 剪接加工 → 反轉錄</small></a>
+    <a class="mbt-card" href="ch27.html"><span class="mbt-ch">Ch27</span><b>怎麼譯成蛋白</b><small>密碼子 → 核糖體 → 導向降解</small></a>
     <a class="mbt-card" href="ch09.html"><span class="mbt-ch">Ch9</span><b>我們怎麼讀寫它</b><small>選殖 → 定序 → 功能探測</small></a>
   </div>
 </nav>

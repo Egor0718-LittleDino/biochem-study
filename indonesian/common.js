@@ -227,8 +227,42 @@
     document.body.appendChild(d);
   };
 
-  /* ---------- 零卡頓標準印尼語神經語音引擎（id-ID-GadisNeural 獨立 MP3 + 數字無縫播放） ---------- */
+  /* ---------- Gemini 3.8 Flash TTS 多聲線 + 雙聲道預錄神經語音引擎（IndexedDB 永久快取 + 零卡頓自動備援） ---------- */
+  const TTS_CLOUD_ENDPOINT = "https://pcarafriddjfkzkxrvhw.supabase.co/functions/v1/indo-tts";
+  const TTS_ANON_KEY = "sb_publishable_pAtFJy33FOU21E3jnNAKOA_Oj1QmaUo";
+  const GEMINI_MODEL_POOL = [
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-2.5-flash-preview-tts"
+  ];
+  const GEMINI_VOICE_PERSONAS = {
+    Zephyr: "Warm, bright, friendly young Jakarta Indonesian female tutor",
+    Kore: "Calm, clear, articulate standard Indonesian female newsreader",
+    Orus: "Steady, clear, warm standard Jakarta Indonesian male tutor",
+    Puck: "Lively, natural, conversational Indonesian male native speaker"
+  };
+  const DEMO_TEXT = "Selamat pagi! Mari kita belajar bahasa Indonesia bersama.";
+
+  J.VOICES = [
+    { id: "gemini:Zephyr", label: "✨ Gemini 3.8 女聲・明亮", short: "女聲 Zephyr", gender: "f", engine: "gemini", voice: "Zephyr" },
+    { id: "gemini:Orus",   label: "✨ Gemini 3.8 男聲・沉穩", short: "男聲 Orus",   gender: "m", engine: "gemini", voice: "Orus" },
+    { id: "gemini:Kore",   label: "✨ Gemini 3.8 女聲・溫柔", short: "女聲 Kore",   gender: "f", engine: "gemini", voice: "Kore" },
+    { id: "gemini:Puck",   label: "✨ Gemini 3.8 男聲・親切", short: "男聲 Puck",   gender: "m", engine: "gemini", voice: "Puck" },
+    { id: "studio:f",      label: "⚡ 預錄神經女聲・Gadis（極速）", short: "預錄女聲", gender: "f", engine: "studio", voice: "f" },
+    { id: "studio:m",      label: "⚡ 預錄神經男聲・Ardi（極速）",  short: "預錄男聲", gender: "m", engine: "studio", voice: "m" }
+  ];
+
   let voiceOn = J.load("indo.voice", true), idVoice = null;
+  let curVoiceId = J.load("indo.voiceId", "gemini:Zephyr");
+  if (!J.VOICES.some(v => v.id === curVoiceId)) curVoiceId = "gemini:Zephyr";
+  J.getVoice = () => J.VOICES.find(v => v.id === curVoiceId) || J.VOICES[0];
+  J.setVoice = id => {
+    if (!J.VOICES.some(v => v.id === id)) return;
+    curVoiceId = id;
+    J.save("indo.voiceId", id);
+    J.$$("select.indo-voice-sel").forEach(s => { if (s.value !== id) s.value = id; });
+  };
   const idVoiceScore = v => {
     const n = (v.name || "").toLowerCase(), l = (v.lang || "").toLowerCase();
     let s = /^id[-_]id/.test(l) ? 40 : /^id|^in[-_]/.test(l) ? 20 : 0;
@@ -292,6 +326,7 @@
     if (SPOKEN_OVERRIDES[s]) return SPOKEN_OVERRIDES[s];
     s = s.replace(/\s*[（(][^()（）]*[\u3400-\u9fff][^()（）]*[)）]/g, "");
     s = s.replace(/[…]+/g, " ").replace(/\.{3,}/g, " ");
+    s = s.replace(/\s*[—–]\s*/g, " ");
     s = s.replace(/^-+/, "");
     s = s.replace(/\s*[\/＝=]\s*/g, ", ");
     s = s.replace(/[()]/g, "");
@@ -300,6 +335,10 @@
     s = s.replace(/\bUGD\b/g, "u ge de");
     s = s.replace(/\bUSG\b/g, "u es ge");
     s = s.replace(/\bATM\b/g, "a te em");
+    s = s.replace(/\bSMA\b/g, "es em a");
+    s = s.replace(/\bSRS\b/g, "es er es");
+    s = s.replace(/\bmeN-?\b/g, "me");
+    s = s.replace(/\bcheck-in\b/gi, "cek in");
     s = s.replace(/\bQRIS\b/g, "kris");
     s = s.replace(/\bWi-?Fi\b/gi, "wai fai");
     s = s.replace(/\bW\.?\s*C\.?\b/g, "we se");
@@ -362,10 +401,45 @@
   player.preload = "auto";
   const clipBlobCache = new Map();
   const clipMissing = new Set();
+  const gemMem = new Map();
+  const gemInflight = new Map();
   let audioIndex = null, audioIndexPromise = null;
   let playSeq = 0;
+  let cloudDownUntil = 0, quotaWarnedAt = 0;
   const extAudioStoppers = [];
   J.registerAudioStopper = fn => { if (typeof fn === "function") extAudioStoppers.push(fn); };
+
+  /* IndexedDB 永久快取 Gemini 3.8 Flash TTS 音檔（播過一次即 0ms 秒播、零重複扣額度） */
+  let ttsDbProm = null;
+  function openTtsDb() {
+    if (ttsDbProm) return ttsDbProm;
+    ttsDbProm = new Promise(res => {
+      try {
+        if (!window.indexedDB) return res(null);
+        const req = indexedDB.open("indo-tts-cache-v1", 1);
+        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("clips")) req.result.createObjectStore("clips"); };
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+    return ttsDbProm;
+  }
+  async function idbGet(k) {
+    const db = await openTtsDb();
+    if (!db) return null;
+    return new Promise(res => {
+      try {
+        const req = db.transaction("clips", "readonly").objectStore("clips").get(k);
+        req.onsuccess = () => res(req.result || null);
+        req.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  async function idbPut(k, blob) {
+    const db = await openTtsDb();
+    if (!db) return;
+    try { db.transaction("clips", "readwrite").objectStore("clips").put(blob, k); } catch (e) {}
+  }
 
   function loadAudioIndex() {
     if (audioIndex) return Promise.resolve(audioIndex);
@@ -375,9 +449,10 @@
         .catch(() => null)
         .then(d => {
           const dirs = (d && Array.isArray(d.dirs)) ? d.dirs : [];
+          const voices = (d && Array.isArray(d.voices) && d.voices.length) ? d.voices : ["f"];
           const files = (d && d.files && typeof d.files === "object") ? d.files : {};
           const nums = new Set((d && Array.isArray(d.nums)) ? d.nums : []);
-          audioIndex = { dirs, files, nums };
+          audioIndex = { dirs, voices, files, nums };
           return audioIndex;
         });
     }
@@ -386,12 +461,13 @@
   J.preloadAudio = loadAudioIndex;
   J.audioReady = () => true;
 
-  function resolveClipPath(h, idx) {
+  function resolveClipPath(h, idx, gender) {
     const rec = idx && idx.files && idx.files[h];
     if (!rec) return null;
     const dir = idx.dirs[rec[0]];
     if (!dir) return null;
-    return "audio/" + dir + "/" + rec[1] + "_" + h.slice(0, 8) + ".mp3";
+    const v = (idx.voices && idx.voices.includes(gender)) ? gender : (idx.voices && idx.voices[0]) || "f";
+    return "audio/" + v + "/" + dir + "/" + rec[1] + "_" + h.slice(0, 8) + ".mp3";
   }
 
   function stopAudio(skipExt) {
@@ -419,27 +495,193 @@
     });
   }
 
-  async function fetchClipUrl(h, idx) {
-    if (!h || clipMissing.has(h)) return null;
-    const cached = clipBlobCache.get(h);
+  /* 瀏覽器端 PCM→WAV 封裝（供本機自備 Gemini API Key 直接連線時使用，含去直流與淡入淡出防爆音） */
+  function pcmB64ToWavBlob(b64List) {
+    const parts = b64List.map(b64 => {
+      const bin = atob(b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return u8;
+    });
+    const total = parts.reduce((s, a) => s + a.length, 0);
+    const pcm = new Uint8Array(total);
+    let off = 0;
+    for (const p of parts) { pcm.set(p, off); off += p.length; }
+    const sr = 24000, n = Math.floor(pcm.length / 2);
+    if (n < 200) return null;
+    const dv = new DataView(pcm.buffer);
+    const f32 = new Float32Array(n);
+    let mean = 0;
+    for (let i = 0; i < n; i++) { const v = dv.getInt16(i * 2, true) / 32768; f32[i] = v; mean += v; }
+    mean /= n;
+    let peak = 0;
+    for (let i = 0; i < n; i++) { f32[i] -= mean; const a = Math.abs(f32[i]); if (a > peak) peak = a; }
+    if (peak < 0.008) return null;
+    const thr = Math.max(0.01, peak * 0.025);
+    let s = 0, e = n - 1;
+    while (s < n && Math.abs(f32[s]) < thr) s++;
+    while (e > s && Math.abs(f32[e]) < thr) e--;
+    const a = Math.max(0, s - Math.floor(0.016 * sr)), b = Math.min(n, e + 1 + Math.floor(0.11 * sr));
+    const len = b - a;
+    const seg = f32.subarray(a, b);
+    const fi = Math.min(Math.floor(len / 4), Math.floor(0.006 * sr));
+    const fo = Math.min(Math.floor(len / 4), Math.floor(0.014 * sr));
+    for (let i = 0; i < fi; i++) seg[i] *= i / fi;
+    for (let i = 0; i < fo; i++) seg[len - 1 - i] *= i / fo;
+    let pk = 0;
+    for (let i = 0; i < len; i++) { const v = Math.abs(seg[i]); if (v > pk) pk = v; }
+    const gain = pk > 0.01 ? Math.min(2.0, 0.8 / pk) : 1.0;
+    const wav = new Uint8Array(44 + len * 2);
+    const wv = new DataView(wav.buffer);
+    const ws = (o, str) => { for (let i = 0; i < str.length; i++) wav[o + i] = str.charCodeAt(i); };
+    ws(0, "RIFF"); wv.setUint32(4, 36 + len * 2, true); ws(8, "WAVE"); ws(12, "fmt ");
+    wv.setUint32(16, 16, true); wv.setUint16(20, 1, true); wv.setUint16(22, 1, true);
+    wv.setUint32(24, sr, true); wv.setUint32(28, sr * 2, true); wv.setUint16(32, 2, true); wv.setUint16(34, 16, true);
+    ws(36, "data"); wv.setUint32(40, len * 2, true);
+    for (let i = 0; i < len; i++) {
+      const c = Math.max(-0.96, Math.min(0.96, seg[i] * gain));
+      wv.setInt16(44 + i * 2, Math.round(c * 32767), true);
+    }
+    return new Blob([wav], { type: "audio/wav" });
+  }
+
+  async function fetchDirectGemini(text, voiceName, userKey) {
+    const persona = GEMINI_VOICE_PERSONAS[voiceName] || GEMINI_VOICE_PERSONAS.Zephyr;
+    const prompt = `Persona: ${persona}. Speak at a natural, clear teaching pace in authentic standard Jakarta Indonesian (Bahasa Indonesia) with crisp consonants and natural intonation. Read ONLY the exact Indonesian text below without adding any extra words.\n\n${text}`;
+    for (const model of GEMINI_MODEL_POOL) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(userKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+            }
+          })
+        });
+        if (!r.ok) {
+          if ([404, 429, 500, 503].includes(r.status)) continue;
+          return null;
+        }
+        const j = await r.json();
+        const parts = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || [];
+        const b64s = parts.map(p => (p.inlineData && p.inlineData.data) || (p.inline_data && p.inline_data.data)).filter(Boolean);
+        if (!b64s.length) continue;
+        return pcmB64ToWavBlob(b64s);
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  J.fetchGeminiAudio = async (spoken, voiceName) => {
+    if (!spoken) return null;
+    const vName = voiceName || (J.getVoice().engine === "gemini" ? J.getVoice().voice : "Zephyr");
+    const k = `${vName}::${spoken}`;
+    if (gemMem.has(k)) return gemMem.get(k);
+
+    // 內建 4 組 Gemini 3.8 示範句音檔（秒播、免額度）
+    if (spoken === DEMO_TEXT) {
+      const demoUrl = `audio/gemini/demo_${vName.toLowerCase()}.wav`;
+      try {
+        const r = await fetch(demoUrl);
+        if (r.ok) {
+          const blob = await r.blob();
+          if (blob.size > 1000) {
+            const url = URL.createObjectURL(blob);
+            gemMem.set(k, url);
+            return url;
+          }
+        }
+      } catch (e) {}
+    }
+
+    const cachedBlob = await idbGet(k);
+    if (cachedBlob instanceof Blob && cachedBlob.size > 800) {
+      const url = URL.createObjectURL(cachedBlob);
+      gemMem.set(k, url);
+      return url;
+    }
+
+    if (gemInflight.has(k)) return gemInflight.get(k);
+    const userKey = (localStorage.getItem("indo.gemini.key") || "").trim();
+    const isLocal = /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+    if (!userKey && !isLocal && Date.now() < cloudDownUntil) return null;
+
+    const prom = (async () => {
+      try {
+        let blob = null;
+        if (userKey) {
+          blob = await fetchDirectGemini(spoken, vName, userKey);
+        } else {
+          const endpoint = isLocal ? "/api/indo-tts" : TTS_CLOUD_ENDPOINT;
+          const headers = { "Content-Type": "application/json" };
+          if (!isLocal) headers.apikey = TTS_ANON_KEY;
+          const r = await fetch(endpoint, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ text: spoken, voice: vName })
+          });
+          if (!r.ok) {
+            if (r.status === 429 && Date.now() - quotaWarnedAt > 25000) {
+              quotaWarnedAt = Date.now();
+              J.toast("Gemini 3.8 語音速率暫滿，已自動無縫切換預錄神經語音");
+            } else if (!isLocal && [401, 404, 500, 502, 503].includes(r.status)) {
+              cloudDownUntil = Date.now() + 120000;
+            }
+            return null;
+          }
+          const ct = (r.headers.get("content-type") || "").toLowerCase();
+          if (ct.includes("application/json")) {
+            const j = await r.json();
+            if (j && j.audio) {
+              const bin = atob(j.audio), u8 = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+              blob = new Blob([u8], { type: j.mime || "audio/wav" });
+            }
+          } else {
+            blob = await r.blob();
+          }
+        }
+        if (!blob || blob.size < 800) return null;
+        const url = URL.createObjectURL(blob);
+        gemMem.set(k, url);
+        idbPut(k, blob);
+        return url;
+      } catch (e) {
+        if (!isLocal) cloudDownUntil = Date.now() + 120000;
+        return null;
+      } finally {
+        gemInflight.delete(k);
+      }
+    })();
+    gemInflight.set(k, prom);
+    return prom;
+  };
+
+  async function fetchClipUrl(h, idx, gender) {
+    const v = (idx && idx.voices && idx.voices.includes(gender)) ? gender : (idx && idx.voices && idx.voices[0]) || "f";
+    const ck = v + ":" + h;
+    if (!h || clipMissing.has(ck)) return null;
+    const cached = clipBlobCache.get(ck);
     if (cached) return cached;
-    const relPath = resolveClipPath(h, idx);
-    if (!relPath) { clipMissing.add(h); return null; }
+    const relPath = resolveClipPath(h, idx, v);
+    if (!relPath) { clipMissing.add(ck); return null; }
     try {
       const res = await fetch(relPath);
-      if (!res.ok) { clipMissing.add(h); return null; }
+      if (!res.ok) { clipMissing.add(ck); return null; }
       const blob = await res.blob();
-      if (blob.size < 400) { clipMissing.add(h); return null; }
+      if (blob.size < 400) { clipMissing.add(ck); return null; }
       const url = URL.createObjectURL(blob);
-      clipBlobCache.set(h, url);
+      clipBlobCache.set(ck, url);
       return url;
     } catch (e) {
       return null;
     }
   }
 
-  async function playClipByHash(h, idx, speed, mySeq) {
-    const url = await fetchClipUrl(h, idx);
+  async function playClipByHash(h, idx, gender, speed, mySeq) {
+    const url = await fetchClipUrl(h, idx, gender);
     if (!url) return false;
     if (mySeq !== playSeq) return true;
     try {
@@ -493,28 +735,41 @@
     stopAudio();
     const baseRate = Number(J.load("indo.rate", 1)) || 1;
     const speed = Math.max(0.6, Math.min(1.4, (rate && rate < 0.85 ? 0.76 : 1.0) * baseRate));
+    const v = J.getVoice();
 
+    // 1. 若選用 Gemini 3.8 Flash TTS（4 種男女聲線），優先呼叫並永久快取於 IndexedDB
+    if (v.engine === "gemini") {
+      const gemUrl = await J.fetchGeminiAudio(spoken, v.voice);
+      if (mySeq !== playSeq) return;
+      if (gemUrl) {
+        try { await playUrlOnce(gemUrl, speed, mySeq); return; } catch (e) {}
+        if (mySeq !== playSeq) return;
+      }
+    }
+
+    // 2. 雙聲道預錄神經語音（audio/f/ 女聲 Gadis 或 audio/m/ 男聲 Ardi）：0ms 極速秒播、無損靜音裁切、保留原音高
+    //    支援大小寫容錯，並自動對應相同性別作為 Gemini 速率滿時的無縫備援
     const idx = await loadAudioIndex();
     if (mySeq !== playSeq) return;
-
-    // 1. 優先播放分類後的微軟印尼語神經語音（audio/<cat>/<slug>_<hash8>.mp3）：無損尾端靜音裁切、保留原音高
-    //    支援大小寫容錯（例如排序字卡小寫 "silakan" 自動對應 "Silakan"）
+    const gender = v.gender || "f";
     const cands = [...new Set([spoken, spoken.toLowerCase(), spoken.charAt(0).toUpperCase() + spoken.slice(1)])];
     for (const c of cands) {
       const h = await clipHash(c);
       if (mySeq !== playSeq) return;
       if (idx && idx.files[h]) {
-        if (await playClipByHash(h, idx, speed, mySeq)) return;
+        if (await playClipByHash(h, idx, gender, speed, mySeq)) return;
+        if (mySeq !== playSeq) return;
+        if (gender !== "f" && await playClipByHash(h, idx, "f", speed, mySeq)) return;
         if (mySeq !== playSeq) return;
       }
     }
 
-    // 2. 動態數字（1–1,000,000）直接由 audio/numbers/ 並行預抓後無縫循序播放（零重複打包、零停頓）
+    // 3. 動態數字（1–1,000,000）直接由 audio/{f,m}/numbers/ 並行預抓後無縫循序播放
     const numParts = splitNumBlocks(spoken, idx && idx.nums);
     if (numParts && numParts.length) {
       const hashes = await Promise.all(numParts.map(p => clipHash(p)));
       if (mySeq !== playSeq) return;
-      const urls = await Promise.all(hashes.map(h => fetchClipUrl(h, idx)));
+      const urls = await Promise.all(hashes.map(h => fetchClipUrl(h, idx, gender)));
       if (mySeq !== playSeq) return;
       if (urls.every(Boolean)) {
         for (const u of urls) {
@@ -525,7 +780,16 @@
       }
     }
 
-    // 3. 最後備援：僅在裝置有真正印尼語語音時朗讀
+    // 4. 若在預錄極速模式遇到清單外的罕見詞，改用 Gemini 3.8 合成
+    if (v.engine !== "gemini") {
+      const gemUrl = await J.fetchGeminiAudio(spoken, gender === "m" ? "Orus" : "Zephyr");
+      if (mySeq !== playSeq) return;
+      if (gemUrl) {
+        try { await playUrlOnce(gemUrl, speed, mySeq); return; } catch (e) {}
+      }
+    }
+
+    // 5. 最後備援：僅在裝置有真正印尼語語音時朗讀
     if (mySeq === playSeq) J.speak(spoken, rate);
   };
   J.sayWord = (w, rate) => J.say(typeof w === "string" ? w : w.e, rate);
@@ -549,10 +813,59 @@
     J.say(b.dataset.say, J.tapRate(b));
   }, true);
 
+  function buildVoiceSelect(compact) {
+    const sel = document.createElement("select");
+    sel.className = "voice-pick indo-voice-sel" + (compact ? " compact" : "");
+    sel.setAttribute("aria-label", "選擇印尼語人聲（Gemini 3.8 Flash TTS 或預錄神經語音）");
+    sel.innerHTML = J.VOICES.map(v => `<option value="${v.id}"${v.id === curVoiceId ? " selected" : ""}>${compact ? v.short : v.label}</option>`).join("");
+    sel.addEventListener("change", () => {
+      J.setVoice(sel.value);
+      J.toast(`已切換語音：${J.getVoice().label}`);
+      if (voiceOn) J.say(DEMO_TEXT);
+    });
+    return sel;
+  }
+
+  function openGeminiKeyModal() {
+    const cur = (localStorage.getItem("indo.gemini.key") || "").trim();
+    const d = document.createElement("div");
+    d.className = "fish-modal";
+    d.innerHTML = `<div class="fish-sheet" role="dialog" aria-label="Gemini 3.8 Flash TTS 設定">
+      <h3>✨ Gemini 3.8 Flash TTS 設定</h3>
+      <p>本機魚堡與雲端站點已預設連接 <b>gemini-3.8-flash-tts</b>（含 4 種男女聲線與 IndexedDB 永久快取）。若您在純靜態 GitHub Pages 使用，也可選擇填入個人 Google AI Studio API Key（僅保存在此瀏覽器本機，不會上傳）。</p>
+      <input type="text" id="indo-gkey" autocomplete="off" placeholder="AIza...（留空則使用魚堡雲端／雙聲道預錄極速語音）" value="${J.esc(cur)}">
+      <div class="btns">
+        <button type="button" class="btn p" id="indo-gsave">儲存並試聽</button>
+        ${cur ? '<button type="button" class="btn" id="indo-gclr">清除金鑰</button>' : ""}
+        <button type="button" class="btn" data-x>關閉</button>
+      </div>
+    </div>`;
+    d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-x]")) d.remove(); });
+    document.body.appendChild(d);
+    const inp = d.querySelector("#indo-gkey");
+    d.querySelector("#indo-gsave").addEventListener("click", () => {
+      const val = (inp.value || "").trim();
+      if (val) localStorage.setItem("indo.gemini.key", val);
+      else localStorage.removeItem("indo.gemini.key");
+      cloudDownUntil = 0;
+      d.remove();
+      J.toast(val ? "已儲存本機 Gemini API Key，將優先使用 gemini-3.8-flash-tts" : "已切換回預設魚堡語音路由");
+      if (voiceOn) J.say(DEMO_TEXT);
+    });
+    const clr = d.querySelector("#indo-gclr");
+    if (clr) clr.addEventListener("click", () => {
+      localStorage.removeItem("indo.gemini.key");
+      cloudDownUntil = 0;
+      d.remove();
+      J.toast("已清除本機 Gemini API Key");
+    });
+  }
+
   J.voiceBtn = el => {
     const set = () => { el.textContent = "發音：" + (voiceOn ? "開" : "關"); el.setAttribute("aria-pressed", voiceOn); };
     set();
     el.addEventListener("click", () => { voiceOn = !voiceOn; J.save("indo.voice", voiceOn); set(); if (!voiceOn) { ++playSeq; stopAudio(); } });
+    const voiceSel = buildVoiceSelect(false);
     const rateSel = document.createElement("select");
     rateSel.className = "voice-pick";
     rateSel.setAttribute("aria-label", "印尼語語速");
@@ -563,8 +876,14 @@
     testBtn.type = "button";
     testBtn.className = "btn sm";
     testBtn.textContent = "試聽腔調";
-    testBtn.addEventListener("click", () => J.say("Selamat pagi! Mari kita belajar bahasa Indonesia bersama."));
-    el.after(rateSel, testBtn);
+    testBtn.addEventListener("click", () => J.say(DEMO_TEXT));
+    const keyBtn = document.createElement("button");
+    keyBtn.type = "button";
+    keyBtn.className = "btn sm";
+    keyBtn.textContent = "AI 設定";
+    keyBtn.title = "設定 Gemini 3.8 Flash TTS 金鑰（選填）";
+    keyBtn.addEventListener("click", openGeminiKeyModal);
+    el.after(voiceSel, rateSel, testBtn, keyBtn);
   };
 
   /* nav */
@@ -573,6 +892,7 @@
     const el = document.createElement("header"); el.className = "top";
     el.innerHTML = `<a class="brand" href="index.html"><span class="seal">印</span><span>印尼語學習站</span></a>
     <nav class="nav" aria-label="主選單">${items.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
+    el.appendChild(buildVoiceSelect(true));
     const wrap = document.querySelector(".wrap");
     wrap.prepend(el);
     if (J.fish && J.fish.mount) J.fish.mount(el);

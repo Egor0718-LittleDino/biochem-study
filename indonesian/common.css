@@ -239,3 +239,4 @@ span.mic{pointer-events:none}
 .mast-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin:10px 0 4px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line);box-shadow:var(--shadow);font-size:13.5px}
 .mast-strip .cefr-track{flex:1;min-width:120px;max-width:220px}
 .voice-pick{min-height:38px;padding:0 10px;font-size:14px;border-radius:10px}
+.voice-pick.compact{min-height:34px;padding:0 8px;font-size:13px;border-radius:999px;max-width:155px;background:var(--surface)}

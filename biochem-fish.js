@@ -1,4 +1,4 @@
-/* 魚堡 × 生化・分生・國考總複習 自動同步橋接 */
+/* 魚堡 × 生化・分生・國考總複習 自動同步橋接（含音量大小調節與刷題音效回饋） */
 (function(){
   const EP = "https://pcarafriddjfkzkxrvhw.supabase.co/functions/v1/biochem-sync";
   const KEY = "sb_publishable_pAtFJy33FOU21E3jnNAKOA_Oj1QmaUo";
@@ -6,6 +6,8 @@
   const K_CFG = "bio.fish.v1";
   const K_DAY = "bio.daily.v1";
   const K_WRG = "bio.wrong.v1";
+  const K_VOL = "bio.vol.v1";
+  const K_MUTE = "bio.mute.v1";
 
   const CHAPTERS = [
     { key: "biochem-ch10-quiz-v1", name: "Ch10", n: 38 },
@@ -29,6 +31,63 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+
+  /* 音量大小調節與刷題音效回饋 */
+  const clampVol = v => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(1, Math.round(n * 100) / 100)) : 0.75; };
+  let bioVol = clampVol(load(K_VOL, 0.75));
+  let bioMuted = Boolean(load(K_MUTE, false));
+  let prevBioVol = bioVol > 0.05 ? bioVol : 0.75;
+  let audioCtx = null;
+  const effVol = () => (bioMuted ? 0 : bioVol);
+  const VOL_SVG_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
+  const VOL_SVG_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+  function syncMediaVol() {
+    const v = effVol();
+    document.querySelectorAll("audio,video").forEach(el => { try { el.volume = v; el.muted = v <= 0.001; } catch (e) {} });
+  }
+  function syncVolUI() {
+    const pct = Math.round(effVol() * 100);
+    const muted = bioMuted || bioVol <= 0.001;
+    document.querySelectorAll(".vol-ctl").forEach(box => {
+      box.classList.toggle("muted", muted);
+      const mb = box.querySelector(".vol-mute");
+      if (mb) {
+        mb.innerHTML = muted ? VOL_SVG_OFF : VOL_SVG_ON;
+        mb.setAttribute("aria-pressed", String(!muted));
+        mb.title = muted ? "點擊取消靜音" : "點擊靜音";
+      }
+      const rg = box.querySelector(".vol-range");
+      if (rg && Number(rg.value) !== pct) rg.value = String(pct);
+      const lb = box.querySelector(".vol-pct");
+      if (lb) lb.textContent = pct + "%";
+    });
+  }
+  function playTone(kind) {
+    const v = effVol();
+    if (v <= 0.005) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const note = (freq, start, dur, type, amp) => {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, now + start);
+        const peak = Math.max(0.0005, amp * v);
+        g.gain.setValueAtTime(0.0001, now + start);
+        g.gain.linearRampToValueAtTime(peak, now + start + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now + start); osc.stop(now + start + dur + 0.02);
+      };
+      if (kind === "ok") { note(587.33, 0, 0.11, "sine", 0.16); note(880, 0.07, 0.16, "sine", 0.15); }
+      else if (kind === "group") { note(523.25, 0, 0.11, "sine", 0.15); note(659.25, 0.07, 0.12, "sine", 0.15); note(783.99, 0.14, 0.2, "sine", 0.16); }
+      else if (kind === "bad") { note(240, 0, 0.14, "triangle", 0.14); note(196, 0.08, 0.16, "triangle", 0.12); }
+      else { note(660, 0, 0.08, "sine", 0.12); }
+    } catch (e) {}
+  }
 
   function loadDaily() {
     const all = load(K_DAY, {}), t = today();
@@ -62,7 +121,16 @@
 .fish-pills{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:140px}
 .fish-pill{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:var(--bg,#f4f6f7);border:1px solid var(--line,#d5dde1);color:var(--muted,#5b6b74);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .fish-pill.done{background:var(--good-soft,#e2f3ea);border-color:var(--good,#1d7a4f);color:var(--good,#1d7a4f)}
-.fish-acts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.fish-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.vol-ctl{display:inline-flex;align-items:center;gap:3px;min-height:36px;padding:0 8px 0 5px;border-radius:999px;background:var(--surface,#fff);border:1.5px solid var(--line,#d5dde1)}
+.vol-ctl.muted{opacity:.76}
+.vol-mute,.vol-step{display:inline-grid;place-items:center;width:27px;height:27px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--ink,#18242b);font:700 15px/1 inherit;cursor:pointer;touch-action:manipulation}
+.vol-mute:hover,.vol-step:hover{background:var(--bg,#f4f6f7);color:var(--accent,#1f6f8b)}
+.vol-mute svg{width:16px;height:16px}
+.vol-ctl.muted .vol-mute{color:#b3402f}
+.vol-range{width:68px;height:22px;margin:0;accent-color:var(--accent,#1f6f8b);cursor:pointer}
+.vol-pct{min-width:3.2ch;text-align:right;font-size:11.5px;font-weight:700;color:var(--muted,#5b6b74);font-variant-numeric:tabular-nums;user-select:none}
+@media(max-width:480px){.vol-range{width:56px}}
 .fish-btn{font:inherit;font-size:12.5px;font-weight:700;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line,#d5dde1);background:var(--surface,#fff);color:var(--ink,#18242b);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
 .fish-btn.p{background:var(--accent,#1f6f8b);border-color:var(--accent,#1f6f8b);color:#fff}
 .fish-btn:disabled{opacity:.5;cursor:default}
@@ -91,6 +159,37 @@
     bar: null,
     busy: false,
     timer: null,
+    getVolume() { return effVol(); },
+    setVolume(v, preview) {
+      bioVol = clampVol(v);
+      if (bioVol > 0.02) { prevBioVol = bioVol; if (bioMuted) { bioMuted = false; save(K_MUTE, false); } }
+      save(K_VOL, bioVol);
+      syncMediaVol();
+      syncVolUI();
+      if (preview && effVol() > 0.02) playTone("step");
+      return effVol();
+    },
+    toggleMute() {
+      if (!bioMuted && bioVol > 0.001) {
+        prevBioVol = bioVol;
+        bioMuted = true;
+        save(K_MUTE, true);
+      } else {
+        bioMuted = false;
+        if (bioVol <= 0.001) { bioVol = prevBioVol || 0.75; save(K_VOL, bioVol); }
+        save(K_MUTE, false);
+        playTone("step");
+      }
+      syncMediaVol();
+      syncVolUI();
+      return !bioMuted;
+    },
+    playTone,
+    volControlHTML() {
+      const pct = Math.round(effVol() * 100);
+      const muted = bioMuted || bioVol <= 0.001;
+      return `<span class="vol-ctl${muted ? " muted" : ""}" role="group" aria-label="音量大小調節"><button type="button" class="vol-mute" data-vol-mute aria-label="音效靜音開關" aria-pressed="${!muted}" title="${muted ? "點擊取消靜音" : "點擊靜音"}">${muted ? VOL_SVG_OFF : VOL_SVG_ON}</button><button type="button" class="vol-step" data-vstep="-10" aria-label="降低音量">−</button><input type="range" class="vol-range" min="0" max="100" step="1" value="${pct}" aria-label="音量大小"><button type="button" class="vol-step" data-vstep="10" aria-label="提高音量">＋</button><span class="vol-pct" aria-live="polite">${pct}%</span></span>`;
+    },
     captureUrlToken() {
       try {
         const sp = new URLSearchParams(location.search);
@@ -244,6 +343,7 @@
       let instant = false;
       if (kind === "quiz") {
         cur.quizCount = (cur.quizCount || 0) + 1;
+        playTone(data.ok ? "ok" : "bad");
         if (data.ok) {
           cur.quizCorrect = (cur.quizCorrect || 0) + 1;
           if (data.qid) { const wb = load(K_WRG, {}); if (wb[data.qid]) { delete wb[data.qid]; save(K_WRG, wb); } }
@@ -254,6 +354,7 @@
         }
       } else if (kind === "matchGroup") {
         cur.matchGroups = (cur.matchGroups || 0) + 1;
+        playTone("group");
         instant = true;
       }
       saveDaily(all);
@@ -264,6 +365,7 @@
       else { clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(false, "", false), 5000); }
     },
     finishStudy(msg) {
+      playTone("group");
       if (!this.cfg.token) { toast("請先點「連結魚堡」貼上同步碼，即可讀完同步餵魚！"); this.openModal(); return; }
       this.sync(true, msg || `完成 ${pageChapter()} 複習`, true);
     },
@@ -279,7 +381,7 @@
       if (!this.cfg.token) {
         this.bar.className = "fish-bar";
         this.bar.innerHTML = `<span class="fish-brand">🐟 魚堡同步</span>${pills}
-          <span class="fish-acts"><button type="button" class="fish-btn p" data-fa="modal">連結魚堡</button><a class="fish-btn" href="${APP}" target="_blank" rel="noopener">開啟魚堡</a></span>`;
+          <span class="fish-acts">${this.volControlHTML()}<button type="button" class="fish-btn p" data-fa="modal">連結魚堡</button><a class="fish-btn" href="${APP}" target="_blank" rel="noopener">開啟魚堡</a></span>`;
         return;
       }
       const fed = st && st.fedToday;
@@ -287,7 +389,7 @@
       const sTxt = this.busy ? "同步中…" : (st && st.error) ? "⚠️ 連線異常" : fed ? "✓ 今日已自動餵魚" : (this.reached(d) ? "🎯 已達標" : "連線中");
       this.bar.className = "fish-bar " + (fed ? "fed" : "on");
       this.bar.innerHTML = `<span class="fish-brand">🐟 ${esc(gName)} <span class="fish-tag">${sTxt}</span></span>${pills}
-        <span class="fish-acts"><button type="button" class="fish-btn p" data-fa="sync" ${this.busy ? "disabled" : ""}>立即同步</button><button type="button" class="fish-btn" data-fa="modal">設定</button><a class="fish-btn" href="${APP}" target="_blank" rel="noopener">回魚堡</a></span>`;
+        <span class="fish-acts">${this.volControlHTML()}<button type="button" class="fish-btn p" data-fa="sync" ${this.busy ? "disabled" : ""}>立即同步</button><button type="button" class="fish-btn" data-fa="modal">設定</button><a class="fish-btn" href="${APP}" target="_blank" rel="noopener">回魚堡</a></span>`;
     },
     openModal() {
       let ov = document.querySelector(".fish-modal"); if (ov) ov.remove();
@@ -392,11 +494,23 @@
       else wrap.prepend(bar);
       this.bar = bar;
       bar.addEventListener("click", e => {
+        if (e.target.closest("[data-vol-mute]")) { this.toggleMute(); return; }
+        const sb = e.target.closest("[data-vstep]");
+        if (sb) {
+          const base = bioMuted ? 0 : Math.round(bioVol * 100);
+          this.setVolume((base + Number(sb.dataset.vstep || 0)) / 100, true);
+          return;
+        }
         const b = e.target.closest("button[data-fa]");
         if (!b) return;
         if (b.dataset.fa === "modal") this.openModal();
         else if (b.dataset.fa === "sync") this.sync(true, "", true);
       });
+      bar.addEventListener("input", e => {
+        const rg = e.target.closest(".vol-range");
+        if (rg) this.setVolume(Number(rg.value) / 100, false);
+      });
+      syncMediaVol();
       this.renderBar();
       this.hookQuizAndMatch();
       if (this.cfg.token) this.refresh();

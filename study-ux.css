@@ -1,0 +1,780 @@
+/* ==========================================================================
+   Biochem & Molbio Study — Enlarged Presentation Stage, Clear Keypoint
+   Hierarchy, High-Contrast Highlighting, & Full Keyboard Navigation
+   ========================================================================== */
+
+:root {
+  --ux-hl-bg: #fef3c7;
+  --ux-hl-ink: #0f4c66;
+  --ux-hl-bd: rgba(217, 119, 6, 0.34);
+  --ux-lead-ink: #0c4a6e;
+  --ux-trap-bg: rgba(179, 64, 47, 0.13);
+  --ux-trap-ink: #b91c1c;
+  --ux-exam-bg: rgba(179, 64, 47, 0.11);
+  --ux-exam-ink: #9f1239;
+  --ux-kbd-bg: #eef2f6;
+  --ux-kbd-bd: #cbd5e1;
+  --ux-shadow: 0 12px 34px rgba(15, 23, 42, 0.08);
+  --ux-ring: 0 0 0 3px rgba(31, 111, 139, 0.34);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ux-hl-bg: rgba(251, 191, 36, 0.15);
+    --ux-hl-ink: #ffd57a;
+    --ux-hl-bd: rgba(251, 191, 36, 0.35);
+    --ux-lead-ink: #8be0f8;
+    --ux-trap-bg: rgba(248, 113, 113, 0.18);
+    --ux-trap-ink: #ff8c8c;
+    --ux-exam-bg: rgba(240, 154, 138, 0.16);
+    --ux-exam-ink: #ffb3a7;
+    --ux-kbd-bg: #223038;
+    --ux-kbd-bd: #3d515c;
+    --ux-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
+    --ux-ring: 0 0 0 3px rgba(111, 192, 218, 0.4);
+  }
+}
+:root[data-theme="dark"] {
+  --ux-hl-bg: rgba(251, 191, 36, 0.15);
+  --ux-hl-ink: #ffd57a;
+  --ux-hl-bd: rgba(251, 191, 36, 0.35);
+  --ux-lead-ink: #8be0f8;
+  --ux-trap-bg: rgba(248, 113, 113, 0.18);
+  --ux-trap-ink: #ff8c8c;
+  --ux-exam-bg: rgba(240, 154, 138, 0.16);
+  --ux-exam-ink: #ffb3a7;
+  --ux-kbd-bg: #223038;
+  --ux-kbd-bd: #3d515c;
+  --ux-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
+  --ux-ring: 0 0 0 3px rgba(111, 192, 218, 0.4);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --ink: #18242b;
+  --muted: #52626b;
+  --line: #d5dde1;
+  --accent: #1f6f8b;
+  --accent-soft: #e3f0f4;
+  --good: #1d7a4f;
+  --good-soft: #e2f3ea;
+  --bad: #b3402f;
+  --bad-soft: #f9e7e3;
+}
+
+/* 1. Enlarged Responsive Presentation Stage (zero horizontal overflow) */
+.wrap, main {
+  max-width: min(1320px, 95vw) !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+.wrap {
+  padding: 24px 24px 96px !important;
+}
+body.ux-theater .wrap {
+  max-width: min(1460px, 96vw) !important;
+  padding: 14px 20px 84px !important;
+}
+body.ux-theater header.top,
+body.ux-theater .fish-bar,
+body.ux-theater .mb-trail,
+body.ux-theater .story {
+  display: none !important;
+}
+
+/* Enlarged Molbio & Biochem Slides */
+.ppt-slide,
+.bio-slide {
+  padding: 30px 34px 28px !important;
+  border-radius: 20px !important;
+  box-shadow: var(--ux-shadow);
+  border-width: 1.5px !important;
+}
+body.ux-theater .ppt-slide,
+body.ux-theater .bio-slide {
+  padding: 34px 40px 32px !important;
+  min-height: calc(100vh - 150px);
+}
+.ppt-head {
+  padding-bottom: 14px !important;
+  margin-bottom: 20px !important;
+  gap: 10px 14px !important;
+}
+.notes h2.ppt-title,
+.bio-slide-title {
+  font-size: clamp(1.42rem, 2.2vw, 1.82rem) !important;
+  letter-spacing: -0.01em;
+  line-height: 1.28 !important;
+}
+body.ux-theater .notes h2.ppt-title,
+body.ux-theater .bio-slide-title {
+  font-size: clamp(1.58rem, 2.5vw, 2.02rem) !important;
+}
+.ppt-sec-tag {
+  font-size: 0.88rem !important;
+  padding: 4px 12px !important;
+}
+.ppt-meta {
+  font-size: 0.88rem !important;
+}
+.ppt-sx {
+  padding: 16px 20px !important;
+  margin: 0 0 20px !important;
+  font-size: 1.08rem !important;
+  line-height: 1.8 !important;
+  border-left-width: 5px !important;
+}
+.ppt-sx .lead-q {
+  font-size: 1.14rem !important;
+  margin-bottom: 6px !important;
+}
+
+/* Enlarged 2-Column Slide Grid & Larger SVG Figures */
+.ppt-grid {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) !important;
+  gap: 20px 28px !important;
+}
+.ppt-fig-box {
+  position: relative;
+  padding: 18px !important;
+  min-height: 300px !important;
+  border-radius: 16px !important;
+  cursor: zoom-in;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.ppt-fig-box:hover {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.ppt-fig-box svg.cf {
+  width: 100% !important;
+  max-height: 440px !important;
+}
+body.ux-theater .ppt-fig-box svg.cf {
+  max-height: 510px !important;
+}
+.ux-zoom-chip {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  opacity: 0.88;
+  cursor: pointer;
+  z-index: 2;
+}
+.ppt-fig-box:hover .ux-zoom-chip,
+.ux-zoom-chip:focus-visible {
+  opacity: 1;
+  background: var(--accent);
+  color: var(--surface);
+}
+.ov-svg-frame {
+  padding: 16px !important;
+  border-radius: 16px !important;
+}
+.ov-mod-title {
+  font-size: 1.24rem !important;
+}
+.ov-mod-sub {
+  font-size: 0.94rem !important;
+}
+.rep-panel {
+  padding: 16px 20px !important;
+}
+.rp-sys {
+  font-size: 1.1rem !important;
+}
+.rp-flow {
+  font-size: 0.96rem !important;
+}
+.rp-key {
+  font-size: 1.03rem !important;
+  line-height: 1.75 !important;
+}
+
+/* 2. Intuitive Exam-Point Readability & Clear Keyword Highlighting */
+.ppt-pts {
+  gap: 15px !important;
+}
+.ppt-pts > li,
+.bio-slide .pts > li {
+  padding: 15px 18px !important;
+  font-size: 1.09rem !important;
+  line-height: 1.82 !important;
+  border-radius: 0 13px 13px 0 !important;
+  border-left-width: 4.5px !important;
+  position: relative;
+}
+body.ux-theater .ppt-pts > li,
+body.ux-theater .bio-slide .pts > li {
+  font-size: 1.16rem !important;
+  line-height: 1.86 !important;
+}
+.ppt-pts > li.mem,
+.bio-slide .pts > li.mem {
+  border-left-color: var(--accent) !important;
+  box-shadow: inset 0 0 0 1px rgba(111, 192, 218, 0.22);
+}
+.ppt-pts > li.ux-is-exam,
+.bio-slide .pts > li.ux-is-exam {
+  border-left-color: var(--bad) !important;
+  background: linear-gradient(90deg, var(--bad-soft) 0%, var(--bg) 28%) !important;
+}
+.ppt-pts > li.mem.ux-is-exam,
+.bio-slide .pts > li.mem.ux-is-exam {
+  background: linear-gradient(90deg, var(--bad-soft) 0%, var(--accent-soft) 32%) !important;
+}
+.ux-kp-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.ux-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.ux-badge.core {
+  background: var(--accent);
+  color: var(--surface);
+}
+.ux-badge.exam {
+  background: var(--bad);
+  color: #fff;
+}
+.kp-lead {
+  display: block;
+  font-size: 1.07em;
+  font-weight: 700;
+  color: var(--ux-lead-ink);
+  margin-bottom: 5px;
+  line-height: 1.42;
+}
+.st-hd {
+  font-size: 1.12rem !important;
+  margin-bottom: 4px;
+}
+.st-hd > b {
+  color: var(--ux-lead-ink) !important;
+  background: none !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+.ppt-enum {
+  gap: 10px !important;
+}
+.ppt-enum li {
+  font-size: 1.05rem !important;
+  line-height: 1.75 !important;
+  padding: 6px 10px !important;
+  border-radius: 10px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+}
+.en-n {
+  width: 25px !important;
+  height: 25px !important;
+  font-size: 0.84rem !important;
+}
+.sq-node {
+  font-size: 0.98rem !important;
+  padding: 8px 13px !important;
+  font-weight: 600;
+}
+.eq-line {
+  font-size: 0.96rem !important;
+}
+.st-note {
+  font-size: 0.97rem !important;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  border-left: 3px solid var(--good);
+  color: var(--ink) !important;
+}
+
+/* Clear Focus-Keyword Highlighting (toggleable via H key) */
+body:not(.ux-hl-off) .ppt-pts li b:not(.no-hl),
+body:not(.ux-hl-off) .bio-slide .pts li b:not(.no-hl),
+body:not(.ux-hl-off) .en-body b:not(.no-hl),
+body:not(.ux-hl-off) .st-note b:not(.no-hl),
+body:not(.ux-hl-off) .rp-key b:not(.no-hl),
+body:not(.ux-hl-off) .ppt-tbls td b:not(.no-hl),
+body:not(.ux-hl-off) .bio-slide td b:not(.no-hl) {
+  color: var(--ux-hl-ink);
+  background: var(--ux-hl-bg);
+  border-bottom: 1.5px solid var(--ux-hl-bd);
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+body:not(.ux-hl-off) .kp-lead b,
+body:not(.ux-hl-off) .st-hd b {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  color: var(--ux-lead-ink) !important;
+}
+.ux-exam-code {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  font-weight: 700;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border-radius: 5px;
+  background: var(--ux-exam-bg);
+  color: var(--ux-exam-ink);
+  border: 1px solid rgba(179, 64, 47, 0.28);
+}
+body:not(.ux-hl-off) .ux-trap-kw {
+  background: var(--ux-trap-bg);
+  color: var(--ux-trap-ink);
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 4px;
+  border-bottom: 1.5px dashed var(--ux-trap-ink);
+}
+.ux-arr {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 800;
+  margin: 0 3px;
+}
+
+/* Clearer Enlarged Tables */
+.ppt-tbls table,
+.bio-slide .tbl table,
+.notes .tbl table {
+  font-size: 1rem !important;
+  line-height: 1.62;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ppt-tbls th, .ppt-tbls td,
+.notes .tbl th, .notes .tbl td {
+  padding: 10px 13px !important;
+}
+.ppt-tbls tbody tr:nth-child(even),
+.notes .tbl tbody tr:nth-child(even) {
+  background: var(--bg);
+}
+.ppt-tbls tbody tr:hover,
+.notes .tbl tbody tr:hover {
+  background: var(--accent-soft);
+}
+
+/* Enlarged Drills, Quiz & Match Cards */
+.ppt-drill {
+  margin-top: 20px !important;
+  padding: 18px 22px !important;
+  border-radius: 15px !important;
+}
+.dr-q {
+  font-size: 1.07rem !important;
+  line-height: 1.68 !important;
+}
+.dr-opt {
+  font-size: 1rem !important;
+  padding: 12px 14px !important;
+  min-height: 48px !important;
+}
+.q {
+  padding: 22px 24px 18px !important;
+  border-radius: 14px !important;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s;
+}
+.q .stem {
+  font-size: 1.1rem !important;
+  line-height: 1.65 !important;
+}
+.q .opt {
+  font-size: 1.02rem !important;
+  padding: 12px 15px !important;
+  min-height: 48px;
+}
+.q .why {
+  font-size: 0.98rem !important;
+  line-height: 1.65 !important;
+}
+.q.ux-kbd-cur {
+  border-color: var(--accent) !important;
+  box-shadow: var(--ux-ring), var(--ux-shadow) !important;
+  scroll-margin-top: 132px;
+}
+.q.ux-kbd-cur::before {
+  content: "⌨ 目前焦點題 · 按 A–D 作答 · ↑/↓ 換題 · N 下一未答";
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 9px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+.mi {
+  font-size: 1.02rem !important;
+  padding: 12px 14px !important;
+  min-height: 54px !important;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mi .ux-mkey {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--ux-kbd-bg);
+  border: 1px solid var(--ux-kbd-bd);
+  color: var(--accent);
+}
+.mi.done .ux-mkey {
+  opacity: 0.45;
+}
+.mi .ux-mbody {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Biochem Auto Slide Deck */
+.bio-ppt-wrap {
+  width: 100%;
+  margin-top: 10px;
+}
+.bio-ppt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.bio-sec-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bio-sec-btn {
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.bio-sec-btn:hover {
+  border-color: var(--accent);
+}
+.bio-sec-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+.bio-slide {
+  display: none;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  animation: uxSlideIn 0.18s ease-out;
+}
+.bio-slide.active {
+  display: block;
+}
+.bio-ppt-wrap.show-all .bio-slide {
+  display: block;
+  margin-bottom: 22px;
+  animation: none;
+}
+.bio-ppt-wrap.show-all .bio-ppt-ctrl,
+.bio-ppt-wrap.show-all .bio-ppt-prog {
+  display: none;
+}
+.bio-slide-hd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 2.5px solid var(--accent);
+}
+.bio-slide .pts {
+  gap: 12px !important;
+}
+.bio-slide .pts > li {
+  background: var(--bg) !important;
+  border: 0 !important;
+  border-bottom: 0 !important;
+  border-left: 4.5px solid var(--accent) !important;
+}
+.bio-slide .pts > li.mem {
+  background: var(--accent-soft) !important;
+}
+.bio-ppt-prog {
+  height: 5px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.bio-ppt-prog i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+.bio-ppt-ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+}
+@keyframes uxSlideIn {
+  from { opacity: 0.45; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 3. Floating Keyboard HUD, Shortcut Help Modal & SVG Lightbox */
+.ux-kbd-hud {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  box-shadow: var(--ux-shadow);
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.ux-hud-btn {
+  font: inherit;
+  font-weight: 700;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.ux-hud-btn:hover,
+.ux-hud-btn.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ux-hud-btn:focus-visible,
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2.5px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+kbd.ux-k {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ux-kbd-bg);
+  border: 1px solid var(--ux-kbd-bd);
+  color: var(--ink);
+  box-shadow: 0 1px 0 var(--ux-kbd-bd);
+  margin: 0 1px;
+}
+
+.ux-modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(10, 16, 22, 0.68);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.ux-modal-bg[hidden] {
+  display: none !important;
+}
+.ux-help-card {
+  width: min(760px, 96vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  padding: 22px 26px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.ux-help-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 2px solid var(--accent);
+}
+.ux-help-hd h3 {
+  margin: 0;
+  font-size: 1.24rem;
+}
+.ux-help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+.ux-help-sec {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.ux-help-sec h4 {
+  margin: 0 0 8px;
+  font-size: 0.94rem;
+  color: var(--accent);
+}
+.ux-help-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 0.88rem;
+  border-bottom: 1px dashed var(--line);
+}
+.ux-help-row:last-child {
+  border-bottom: 0;
+}
+
+/* SVG Zoom Lightbox */
+.ux-zoom-card {
+  width: min(1180px, 96vw);
+  max-height: 92vh;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  border-radius: 18px;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.52);
+}
+.ux-zoom-stage {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 16px;
+}
+.ux-zoom-stage svg {
+  width: 100%;
+  max-width: 1040px;
+  height: auto;
+  max-height: 76vh;
+}
+
+.ux-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  z-index: 130;
+  background: var(--ink);
+  color: var(--surface);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+  pointer-events: none;
+}
+
+/* Hub Index Card Keyboard Focus */
+.card.ux-kbd-cur {
+  border-color: var(--accent) !important;
+  box-shadow: var(--ux-ring) !important;
+  transform: translateY(-2px);
+}
+
+/* Responsive Adjustments (Zero Horizontal Scroll) */
+@media (max-width: 960px) {
+  .ppt-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .ppt-slide, .bio-slide {
+    padding: 20px 18px 18px !important;
+  }
+  .ux-kbd-hud .ux-hud-lbl {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .wrap {
+    padding: 14px 12px 84px !important;
+  }
+  .ppt-pts > li, .bio-slide .pts > li {
+    font-size: 1rem !important;
+    padding: 12px 13px !important;
+  }
+  .ux-kbd-hud {
+    right: 10px;
+    bottom: 10px;
+    padding: 5px 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ppt-slide, .bio-slide, .q {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -9,47 +9,144 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="common.css">
 <style>
-.cat{font-size:16px;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line)}
-.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
-.g{display:flex;flex-direction:column;gap:6px}
-.g .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.g .id{font:700 12px/1 var(--font-id);color:var(--muted);letter-spacing:.04em}
-.g .pat{font:800 19px/1.3 var(--font-id);color:var(--ink)}
-.g .mean{font-weight:600}
-.g .con{font-size:13.5px;color:var(--muted)}
-.g .tip{font-size:13px;color:var(--muted);background:var(--bg);border-left:3px solid var(--ai);padding:6px 9px;border-radius:6px;margin:2px 0}
-.g .ex{display:block;width:100%;text-align:left;border:0;background:var(--sunk);border-radius:10px;padding:8px 10px;color:var(--ink);cursor:pointer;font:15px/1.6 var(--font-body)}
-.g .ex span{display:block;font:600 15.5px/1.5 var(--font-id)}
-.g .ex small{color:var(--muted)}
+/* Enlarged Theater / Focus Presentation support */
+body.g-theater .wrap{max-width:1180px}
+body.g-theater .slide-card{padding:30px 32px;gap:18px}
+body.g-theater .slide-pat{font-size:clamp(28px,4.4vw,38px)}
+body.g-theater .slide-mean{font-size:22px}
+body.g-theater .fm-tok{font-size:17px;padding:7px 13px}
+body.g-theater .kp-body{font-size:18px;line-height:1.8}
+body.g-theater .slide-ex-id{font-size:clamp(22px,3vw,28px)}
+body.g-theater .slide-ex-zh{font-size:17.5px}
+body.g-theater .prompt .sent{font-size:clamp(22px,3.6vw,30px)}
+
+/* Keyboard navigation cheat bar */
+.kb-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 14px;margin:10px 0 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.kb-bar strong{color:var(--ink);font-size:13px;white-space:nowrap}
+.kb-bar .kb-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.kb-bar kbd,.btn kbd,.mc .mkbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--sunk);border:1px solid var(--line);color:var(--ink);font:700 11.5px/1 var(--font-id);box-shadow:0 1px 0 var(--line)}
+.btn.p kbd{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.35);color:var(--ai-ink);box-shadow:none}
+.kb-bar .kb-right{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+
+/* Semantic highlight marks (high contrast in both light & dark modes) */
+mark.hl-id{background:var(--ai-soft);color:var(--ai);padding:1px 6px;border-radius:6px;font-family:var(--font-id);font-weight:700}
+mark.hl-key{background:var(--ok-soft);color:var(--ok);padding:1px 6px;border-radius:6px;font-weight:800}
+mark.hl-trap{background:var(--bad-soft);color:var(--bad);padding:1px 6px;border-radius:6px;font-weight:800;border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
+mark.hl-ex{background:var(--warn-soft);color:var(--warn);padding:1px 7px;border-radius:7px;font-weight:800;border-bottom:2.5px solid var(--warn)}
+
+/* View & Slide Deck toolbar */
+.g-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:8px 0 14px}
+.g-toolbar input[type="search"]{flex:1;min-width:200px}
+
+/* Enlarged Slide Deck Card */
+.slide-wrap{display:flex;flex-direction:column;gap:14px}
+.slide-head-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.slide-prog-track{flex:1;min-width:140px;height:8px;border-radius:999px;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.slide-prog-fill{height:100%;background:var(--ai);border-radius:999px;transition:width .22s ease}
+.slide-count{font:700 14.5px/1 var(--font-id);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.slide-card{background:var(--surface);border:2px solid var(--line);border-top:5px solid var(--ai);border-radius:20px;padding:24px 26px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:16px}
+@media(max-width:560px){.slide-card{padding:18px 16px}}
+.slide-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.slide-meta-l{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.slide-cat{display:inline-flex;align-items:center;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--sunk);color:var(--ink);border:1px solid var(--line)}
+.slide-pat{font:800 clamp(24px,4vw,32px)/1.28 var(--font-id);color:var(--ink);margin:0;letter-spacing:-.01em}
+.slide-mean{font:700 clamp(18px,2.8vw,21px)/1.5 var(--font-body);color:var(--ink);margin:0;padding:10px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+
+/* Structured Focal Zones */
+.zone{border-radius:14px;padding:14px 16px;border:1.5px solid var(--line);background:var(--bg)}
+.zone-lbl{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.zone.formula{background:var(--bg);border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
+.zone.formula .zone-lbl{color:var(--ok)}
+.fm-lines{display:flex;flex-direction:column;gap:8px}
+.fm-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.fm-tok{display:inline-flex;align-items:center;padding:6px 11px;border-radius:10px;font:600 15.5px/1.35 var(--font-body);background:var(--surface);border:1.5px solid var(--line);color:var(--ink)}
+.fm-tok.id{border-color:color-mix(in srgb,var(--ai) 50%,var(--line));background:var(--ai-soft);color:var(--ink);font-family:var(--font-id);font-weight:700}
+.fm-op{font:800 16px/1 var(--font-id);color:var(--ok);padding:0 2px}
+
+.zone.keypoint{background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--ai-soft) 45%,var(--surface)));border-color:color-mix(in srgb,var(--ai) 45%,var(--line));border-left:5px solid var(--ai)}
+.zone.keypoint .zone-lbl{color:var(--ai)}
+.kp-body{font:500 16.5px/1.75 var(--font-body);color:var(--ink);margin:0}
+
+.zone.example{background:var(--sunk);border-color:color-mix(in srgb,var(--warn) 40%,var(--line));display:flex;flex-direction:column;gap:10px}
+.zone.example .zone-lbl{color:var(--warn);margin-bottom:0}
+.slide-ex-id{font:700 clamp(19px,3.2vw,24px)/1.55 var(--font-id);color:var(--ink);margin:0}
+.slide-ex-zh{font:500 16px/1.55 var(--font-body);color:var(--muted);margin:0}
+.slide-ex-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:2px}
+.slide-ex-acts .btn.sm svg{width:16px;height:16px;flex:none}
+
+/* Slide Nav & Quick-Jump Strip */
+.slide-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.slide-dots{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.sdot{min-width:36px;height:34px;padding:0 8px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--muted);font:700 12.5px/1 var(--font-id);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.sdot:hover{border-color:var(--ai);color:var(--ink)}
+.sdot[aria-current="true"]{background:var(--ai);border-color:var(--ai);color:var(--ai-ink)}
+.sdot.wrong{border-color:var(--bad);color:var(--bad)}
+.sdot.grad{border-color:var(--ok);color:var(--ok)}
+
+/* Enlarged List View Cards */
+.cat{font-size:18px;font-weight:800;margin:26px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,410px),1fr));gap:16px}
+.g{display:flex;flex-direction:column;gap:10px;padding:18px 20px;border-width:1.5px;border-top:4px solid var(--ai)}
+.g .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.g .id{font:700 13px/1 var(--font-id);color:var(--muted);letter-spacing:.04em;display:inline-flex;align-items:center;gap:6px}
+.g .pat{font:800 21px/1.32 var(--font-id);color:var(--ink)}
+.g .mean{font:700 16.5px/1.5 var(--font-body);color:var(--ink)}
+.g .con{padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.g .tip{font-size:15px;line-height:1.7;color:var(--ink);background:color-mix(in srgb,var(--ai-soft) 45%,var(--surface));border-left:4px solid var(--ai);padding:9px 12px;border-radius:10px;margin:0}
+.g .ex-box{display:flex;flex-direction:column;gap:6px;background:var(--sunk);border-radius:12px;padding:10px 12px}
+.g .ex{display:block;width:100%;text-align:left;border:0;background:transparent;padding:0;color:var(--ink);cursor:pointer;font:16px/1.6 var(--font-body)}
+.g .ex span{display:block;font:700 17px/1.55 var(--font-id)}
+.g .ex small{color:var(--muted);font-size:14.5px}
+.g .g-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .g.hit{outline:3px solid var(--ai);outline-offset:2px}
-.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
-.ref{font-size:14px;color:var(--muted);margin-top:6px}
+
+/* Enlarged Quiz & Matching Focus */
+.prompt{padding:26px 22px}
+.prompt .sent{font-size:clamp(20px,4.2vw,26px);line-height:1.65}
+.prompt .sent .blank.filled{border-bottom-color:var(--ok);color:var(--ok);background:var(--ok-soft);border-radius:8px;padding:0 10px}
+.prompt .sub{font-size:16.5px;margin-top:8px}
+.quiz-audio-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.quiz-audio-bar .btn.sm svg{width:16px;height:16px;flex:none}
+.fb{padding:16px 18px;font-size:15.5px;line-height:1.7}
+.ref{font-size:15px;color:var(--ink);margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);border-left:4px solid var(--ai);line-height:1.7}
 .ref b{font-family:var(--font-id);color:var(--ink)}
+.mc{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:16px;padding:12px 14px}
+.mc .mc-txt{flex:1;min-width:0}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>文法練習</h1>
-<p class="lede">系統整理 A1–B2 核心印尼語文法（含 DM 律、時態副詞、詞綴系統與醫用衛教句型），全面納入<b>七次間隔複習（1/2/3/7/14/21/30 天）</b>與文法錯題本。先讀速記，再做句型填空、意思配對與易混辨析。</p>
+<p class="lede">放大呈現 A1–B2 核心印尼語文法焦點與考點標記（含 DM 律、時態副詞、詞綴系統與醫用衛教句型），全面支援<b>全鍵盤投影片切換</b>、<b>七次間隔複習（1/2/3/7/14/21/30 天）</b>與文法錯題本。</p>
 
 <div class="bar"><div class="seg" id="lv" role="group" aria-label="級數"></div><label class="chk"><input type="checkbox" id="gwo"> 只練錯題</label><span class="stat" id="cnt"></span></div>
 <div class="tabs" id="mode" role="group" aria-label="練習方式"></div>
+<div class="kb-bar" id="kb-bar" aria-label="鍵盤快捷鍵提示"></div>
 
 <section id="s-list">
-  <div class="bar" style="margin:6px 0 8px"><input type="search" id="q" style="flex:1;min-width:180px" placeholder="搜尋句型、關鍵字或中文，例如 bukan、dibantu、比較級" aria-label="搜尋文法"><button type="button" class="btn p" id="g-done-feed">🐟 文法背完了！同步餵魚</button></div>
-  <div id="gl"></div>
-  <p class="note">點例句會播放印尼語發音（連點兩下慢速）並累計今日文法進度（達標自動餵魚），背完也可直接點上方「文法背完了！同步餵魚」。</p>
+  <div class="g-toolbar">
+    <div class="seg" id="view-seg" role="group" aria-label="檢視方式"></div>
+    <input type="search" id="q" placeholder="搜尋句型、關鍵字或中文（按 / 聚焦），例：bukan、dibantu、比較級" aria-label="搜尋文法">
+    <button type="button" class="btn sm" id="theater-btn" aria-pressed="false" title="切換劇院放大模式（F）">⛶ 劇院放大 <kbd>F</kbd></button>
+    <button type="button" class="btn p sm" id="g-done-feed">🐟 背完了！同步餵魚</button>
+  </div>
+  <div id="g-slide" class="slide-wrap"></div>
+  <div id="gl" hidden></div>
+  <p class="note">提示：在投影片模式按 <kbd>←</kbd>/<kbd>→</kbd> 切換文法投影片、<kbd>Space</kbd>/<kbd>R</kbd> 聽例句、<kbd>S</kbd> 慢速重聽、<kbd>F</kbd> 劇院放大、<kbd>[</kbd>/<kbd>]</kbd> 切換練習模式。</p>
 </section>
 
 <section id="s-quiz" hidden>
   <div class="quiz" id="qbox"></div>
-  <div class="foot"><span class="stat" id="qst"></span><div class="btns"><button type="button" class="btn p" id="qnext">下一題</button></div></div>
+  <div class="foot"><span class="stat" id="qst"></span><div class="btns"><button type="button" class="btn sm" id="q-theater" title="切換放大檢視（F）">⛶ 放大 <kbd>F</kbd></button><button type="button" class="btn p" id="qnext">下一題 <kbd>Enter</kbd></button></div></div>
   <p class="note" id="qnote"></p>
 </section>
 
 <section id="s-match" hidden>
   <div id="board"></div>
-  <div class="foot"><span class="stat" id="mst"></span><div class="btns"><button type="button" class="btn" id="mshow">看答案</button><button type="button" class="btn" id="mnew">換一組</button></div></div>
+  <div class="foot"><span class="stat" id="mst"></span><div class="btns"><button type="button" class="btn" id="mshow">看答案 <kbd>H</kbd></button><button type="button" class="btn p" id="mnew">換一組 <kbd>N</kbd></button></div></div>
+  <p class="note">鍵盤配對：按 <kbd>1</kbd>–<kbd>5</kbd> 選左側印尼語句型（自動唸例句），再按 <kbd>A</kbd>–<kbd>E</kbd>（或 <kbd>6</kbd>–<kbd>0</kbd>）選右側中文意思即可快速配對！</p>
 </section>
 
 <div class="foot"><span></span><div class="btns"><button type="button" class="btn sm" id="voice"></button></div></div>
@@ -58,13 +155,18 @@
 <script src="common.js"></script>
 <script>
 (async () => {
-  const { $, esc, shuffle } = J;
+  const { $, $$, esc, shuffle } = J;
   J.nav("grammar.html"); J.voiceBtn($("#voice"));
   let G; try { G = await J.data("grammar"); } catch (e) { $("#cnt").textContent = "資料載入失敗，請重新整理頁面。"; return; }
   const byId = Object.fromEntries(G.cards.map(g => [g.id, g]));
   const GS = J.gsrs;
   const allCloze = Object.entries(G.cloze || {}).flatMap(([l, arr]) => arr.map(x => ({ ...x, _lv: l })));
-  let lv = "all", mode = "list", hit = null, wrongOnly = false;
+  const clozeByG = {};
+  allCloze.forEach(q => { (clozeByG[q.g] = clozeByG[q.g] || []).push(q); });
+
+  let lv = "all", mode = "list", view = J.load("indo.gram.view", "slide"), slideIdx = 0, hit = null, wrongOnly = false;
+  let theater = !!J.load("indo.gram.theater", false);
+  let curQuizFull = "";
 
   const h = location.hash.slice(1);
   if (/^(a1|a2|b1|b2|all)$/i.test(h)) lv = h.toLowerCase() === "all" ? "all" : h.toUpperCase();
@@ -76,7 +178,117 @@
   $("#gwo").checked = wrongOnly;
 
   const srsScope = () => lv === "due" || lv === "old";
-  const modes = () => [["list", "速記"], ["cloze", "句型填空"], ["match", "意思配對"], ["contrast", "易混辨析"]];
+  const modes = () => [["list", "速記投影片"], ["cloze", "句型填空"], ["match", "意思配對"], ["contrast", "易混辨析"]];
+
+  /* ---------- 考點直覺標記引擎（單遍安全分詞，零巢狀標籤錯誤） ---------- */
+  const HL_RX = /(\*[A-Za-z][A-Za-z\- ]{1,26}|(?:絕不說?|不可用?|不能答?|不是|不需(?:要再)?|不含|不用\s*[A-Za-z\-]+|非\s*[A-Za-z\-]+(?:\s+[A-Za-z\-]+)?)|「[^」]+」|黃金口訣|黃金三問|K-T-S-P\s*脫落|DM\s*律|第一／二人稱被動|第一人稱被動|被動前綴|環綴|必須用?|固定用?|固定說|只能|特例|區分|對比|(?:ke-\.\.\.-an|[a-zA-Z]{2,}(?:-[a-zA-Z]+)*-|-[a-zA-Z]{1,4}\b|\b(?:tidak|bukan|gak|nggak|Apakah|kita|kami|apa|siapa|berapa|kapan|belas|puluh|ratus|ribu|juta|sebelas|seratus|seribu|sejuta|pagi|siang|sore|malam|sudah|belum|sedang|akan|di|ke|dari|mau|bisa|boleh|harus|Silakan|Tolong|Minta|Kalau|lebih|paling|saja|dulu|ya|yang|pakai|dengan|karena|soalnya|untuk|ada|masih|belajar|bekerja|dibantu|diminum|terluka|terbaik|makanan|minuman|tulisan|kedokteran|kesehatan|keperawatan|bersihkan|siapkan|minumkan|mengunjungi|mengobati|Dalam rangka apa|Ada urusan apa|Kenapa|Sejak kapan|Sudah berapa hari|Di mana yang sakit|saya bantu|Buku ini sudah saya baca|Jangan|Sebaiknya|walaupun|sehingga|meskipun|Semoga|buku ini|ini buku|ongkosnya|tarifnya|harganya|minum obat|Selamat tinggal|Selamat jalan|Bisa kurang|Bisa murah sedikit|sehari|seminggu|sebulan|setahun|ongkos|harga|biaya|kurs|sambal|Mampir dulu|Gak pakai sambal ya)\b))/g;
+
+  function highlightText(raw) {
+    const safe = esc(raw || "");
+    return safe.replace(HL_RX, m => {
+      if (m.startsWith("*") || /^(絕不|不可|不能|不是|不需|不含|不用|非\s)/.test(m)) {
+        return `<mark class="hl-trap">${m}</mark>`;
+      }
+      if (m.startsWith("「") || /^(黃金|K-T-S-P|DM|第一|被動前綴|環綴|必須|固定|只能|特例|區分|對比)/.test(m)) {
+        return `<mark class="hl-key">${m}</mark>`;
+      }
+      return `<mark class="hl-id">${m}</mark>`;
+    });
+  }
+
+  function renderFormula(kStr) {
+    const lines = String(kStr || "").split(/\s*[；;]\s*/).filter(Boolean);
+    return `<div class="fm-lines">${lines.map(ln => {
+      const parts = ln.split(/\s*([＋+→])\s*/).filter(Boolean);
+      return `<div class="fm-line">${parts.map(p => {
+        if (p === "＋" || p === "+" || p === "→") return `<span class="fm-op">${p === "+" ? "＋" : p}</span>`;
+        const hasId = /[A-Za-z]{2,}|-[a-z]+/.test(p);
+        return `<span class="fm-tok ${hasId ? "id" : ""}">${esc(p)}</span>`;
+      }).join("")}</div>`;
+    }).join("")}</div>`;
+  }
+
+  function extractExTargets(g) {
+    const set = new Set();
+    const stop = new Set(["dan", "ini", "itu", "ada", "apa", "saya", "kamu", "anda", "yang", "di", "ke", "dari"]);
+    // Linked cloze answers are the sharpest indicators of what this grammar tests!
+    (clozeByG[g.id] || []).forEach(q => { if (q.a && q.a.length >= 2) set.add(q.a); });
+    // Extract explicit Indonesian words from pattern g.p
+    const patMatches = String(g.p || "").match(/[A-Za-z][A-Za-z\-']*(?:\s+[A-Za-z][A-Za-z\-']*)?/g) || [];
+    patMatches.forEach(tok => {
+      const clean = tok.replace(/^-+|-+$/g, "").trim();
+      if (clean.length >= 2 && !/^(DM|vs|meN|peN|ber|di|ter|ke|se|X)$/i.test(clean)) set.add(clean);
+    });
+    // Special prefix/suffix matches directly inside example sentence
+    const ex = String(g.id_ex || "");
+    if (/meN-/.test(g.p)) (ex.match(/\bmem[a-z]+|\bmen[a-z]+|\bmeng[a-z]+|\bmeny[a-z]+/gi) || []).forEach(w => set.add(w));
+    if (/ber-/.test(g.p)) (ex.match(/\b(?:ber|bel|bek)[a-z]+/gi) || []).forEach(w => set.add(w));
+    if (/\bdi-/.test(g.p)) (ex.match(/\bdi[a-z]{3,}\b/gi) || []).forEach(w => set.add(w));
+    if (/ter-/.test(g.p)) (ex.match(/\bter[a-z]{3,}\b/gi) || []).forEach(w => set.add(w));
+    if (/-an\b/.test(g.p)) (ex.match(/\b[a-z]{3,}an\b/gi) || []).forEach(w => set.add(w));
+    if (/ke-\.\.\.-an/.test(g.p)) (ex.match(/\bke[a-z]{3,}an\b/gi) || []).forEach(w => set.add(w));
+    if (/-kan\b/.test(g.p)) (ex.match(/\b[a-z]{3,}kan\b/gi) || []).forEach(w => set.add(w));
+    if (/-i\b/.test(g.p)) (ex.match(/\bmeng[a-z]+i\b/gi) || []).forEach(w => set.add(w));
+    if (/-nya/.test(g.p)) (ex.match(/\b[a-z]+nya\b/gi) || []).forEach(w => set.add(w));
+    if (/重疊/.test(g.p)) (ex.match(/\b[a-z]+-[a-z]+\b/gi) || []).forEach(w => set.add(w));
+    if (/A1-G01/.test(g.id)) set.add("Makanan ini");
+    if (/A1-G07/.test(g.id)) { set.add("dua puluh ribu"); }
+    if (/A1-G08/.test(g.id)) { set.add("jam dua siang"); }
+    if (/B2-G01/.test(g.id)) { set.add("saya bantu"); }
+    // Keep only non-generic targets unless it's explicitly tested in cloze or pattern
+    const arr = [...set].filter(t => t.length >= 2 && (g.p.toLowerCase().includes(t.toLowerCase()) || (clozeByG[g.id] || []).some(q => q.a.toLowerCase() === t.toLowerCase()) || !stop.has(t.toLowerCase())));
+    return arr.sort((a, b) => b.length - a.length);
+  }
+
+  function highlightExample(g) {
+    const safe = esc(g.id_ex || "");
+    const targets = extractExTargets(g);
+    if (!targets.length) return safe;
+    const rx = new RegExp(`(^|[^A-Za-z])(${targets.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![A-Za-z])`, "gi");
+    return safe.replace(rx, `$1<mark class="hl-ex">$2</mark>`);
+  }
+
+  function applyTheater() {
+    document.body.classList.toggle("g-theater", theater);
+    J.save("indo.gram.theater", theater);
+    const tb = $("#theater-btn");
+    if (tb) { tb.setAttribute("aria-pressed", theater); tb.innerHTML = (theater ? "🗗 標準尺寸" : "⛶ 劇院放大") + " <kbd>F</kbd>"; }
+    const qt = $("#q-theater");
+    if (qt) { qt.setAttribute("aria-pressed", theater); qt.innerHTML = (theater ? "🗗 標準" : "⛶ 放大") + " <kbd>F</kbd>"; }
+  }
+
+  function renderKbBar() {
+    let items = [];
+    if (mode === "list") {
+      items = [
+        ["← / →", "切換投影片"],
+        ["Space / R", "聽例句"],
+        ["S", "慢速"],
+        ["V", view === "slide" ? "切清單" : "切投影片"],
+        ["F", "劇院放大"],
+        ["[ / ]", "切模式"]
+      ];
+    } else if (mode === "cloze" || mode === "contrast") {
+      items = [
+        ["1–4", "作答"],
+        ["Enter / →", "下一題"],
+        ["R", "重聽例句"],
+        ["S", "慢速"],
+        ["F", "放大"],
+        ["[ / ]", "切模式"]
+      ];
+    } else {
+      items = [
+        ["1–5", "選左側句型"],
+        ["A–E", "配右側中文"],
+        ["H", "看答案"],
+        ["N", "換一組"],
+        ["[ / ]", "切模式"]
+      ];
+    }
+    $("#kb-bar").innerHTML = `<strong>⌨️ 鍵盤操作</strong>` +
+      items.map(([k, lb]) => `<span class="kb-item"><kbd>${k}</kbd><span>${lb}</span></span>`).join("");
+  }
 
   function cards(forQuiz) {
     let cs = lv === "due" ? GS.dueKeys().map(id => byId[id]).filter(Boolean)
@@ -86,6 +298,10 @@
     if (forQuiz && !srsScope()) cs = cs.filter(g => !GS.isGrad(g.id));
     if (wrongOnly) { const wb = J.gwrong(); cs = cs.filter(g => wb[g.id]); }
     return cs;
+  }
+  function filteredCards() {
+    const q = ($("#q").value || "").trim().toLowerCase();
+    return cards().filter(g => !q || (g.p + g.m + g.id_ex + g.zh + g.k + g.c + (g.tip || "")).toLowerCase().includes(q));
   }
   function clozePool() {
     if (srsScope() || wrongOnly) {
@@ -113,58 +329,210 @@
   function renderTop() {
     const c = GS ? GS.counts() : { due: 0, learning: 0, grad: 0, tomorrow: 0 };
     const gwN = Object.keys(J.gwrong()).length;
-    J.seg($("#lv"), [["all", "全部"], ["A1", "A1"], ["A2", "A2"], ["B1", "B1"], ["B2", "B2"], ["due", `今日複習 ${c.due}`], ["old", `溫故知新 ${c.grad}`]], lv, v => { lv = v; renderTop(); start(); });
+    J.seg($("#lv"), [["all", "全部"], ["A1", "A1"], ["A2", "A2"], ["B1", "B1"], ["B2", "B2"], ["due", `今日複習 ${c.due}`], ["old", `溫故知新 ${c.grad}`]], lv, v => { lv = v; slideIdx = 0; renderTop(); start(); });
     J.seg($("#mode"), modes(), mode, v => { mode = v; start(); });
+    J.seg($("#view-seg"), [["slide", "📽️ 投影片（放大）"], ["grid", "📋 全覽清單"]], view, v => { view = v; J.save("indo.gram.view", v); renderStudyView(); renderKbBar(); });
     $("#cnt").innerHTML = `範圍 <b>${cards().length}</b> 條・填空 <b>${clozePool().length}</b> 題・辨析 <b>${G.contrast.length}</b> 題・錯題 <b>${gwN}</b>`;
   }
-  $("#gwo").addEventListener("change", e => { wrongOnly = e.target.checked; renderTop(); start(); });
+  $("#gwo").addEventListener("change", e => { wrongOnly = e.target.checked; slideIdx = 0; renderTop(); start(); });
 
-  /* list */
-  function renderList() {
-    const q = $("#q").value.trim().toLowerCase(), wb = J.gwrong();
-    const cs = cards().filter(g => !q || (g.p + g.m + g.id_ex + g.zh + g.k + (g.tip || "")).toLowerCase().includes(q));
-    if (!cs.length) {
-      const empty = lv === "due" ? `今天的文法複習都做完了！明天到期 ${GS.counts().tomorrow} 條。在填空或配對中第一次答對就會自動排進複習。`
-        : lv === "old" ? "還沒有完成 7 次複習的文法，完成後會收錄在這裡。"
-        : wrongOnly ? "這個範圍目前沒有文法錯題！" : "找不到符合的文法。";
-      $("#gl").innerHTML = `<p class="empty">${empty}</p>`; return;
+  /* ---------- 速記：投影片焦點模式 + 全覽清單 ---------- */
+  function emptyStudyMsg() {
+    return lv === "due" ? `今天的文法複習都做完了！明天到期 ${GS.counts().tomorrow} 條。在填空或配對中第一次答對就會自動排進複習。`
+      : lv === "old" ? "還沒有完成 7 次複習的文法，完成後會收錄在這裡。"
+      : wrongOnly ? "這個範圍目前沒有文法錯題！" : "找不到符合的文法。";
+  }
+
+  function renderSlideDeck(cs) {
+    const box = $("#g-slide");
+    if (!cs.length) { box.innerHTML = `<p class="empty">${emptyStudyMsg()}</p>`; return; }
+    if (hit) {
+      const found = cs.findIndex(g => g.id === hit);
+      if (found >= 0) slideIdx = found;
+      hit = null;
     }
+    slideIdx = Math.max(0, Math.min(cs.length - 1, slideIdx));
+    const g = cs[slideIdx];
+    const wb = J.gwrong();
+    const wc = wb[g.id] && wb[g.id].c;
+    const pct = ((slideIdx + 1) / cs.length) * 100;
+    const linked = clozeByG[g.id] || [];
+
+    box.innerHTML = `
+      <div class="slide-head-bar">
+        <span class="slide-count">第 <b>${slideIdx + 1}</b> / ${cs.length} 張投影片</span>
+        <div class="slide-prog-track" aria-hidden="true"><div class="slide-prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
+        <div class="btns">
+          <button type="button" class="btn sm" id="sl-prev" ${slideIdx <= 0 ? "disabled" : ""} aria-label="上一張投影片">← 上一張</button>
+          <button type="button" class="btn sm p" id="sl-next" ${slideIdx >= cs.length - 1 ? "disabled" : ""} aria-label="下一張投影片">下一張 →</button>
+        </div>
+      </div>
+
+      <article class="slide-card" id="${g.id}" aria-live="polite">
+        <div class="slide-meta">
+          <div class="slide-meta-l">
+            <span class="lv ${g.l}">${g.l}</span>
+            <span class="tag" style="font-family:var(--font-id)">${esc(g.id)}</span>
+            <span class="slide-cat">${esc(g.c)}</span>
+            ${g.w ? `<span class="tag">第 ${esc(g.w)} 週</span>` : ""}
+          </div>
+          <div class="btns">
+            ${wc ? `<span class="tag bad" style="background:var(--bad-soft)">錯 ${wc} 次</span>` : ""}
+            ${gsrsTag(g.id)}
+            ${linked.length ? `<button type="button" class="btn sm" data-try-cloze="${esc(g.id)}" title="立刻測驗這個考點">🎯 測這條考點 (${linked.length})</button>` : ""}
+          </div>
+        </div>
+
+        <h2 class="slide-pat" lang="id">${esc(g.p)}</h2>
+        <p class="slide-mean">${highlightText(g.m)}</p>
+
+        <div class="zone formula">
+          <div class="zone-lbl">📐 句型結構公式</div>
+          ${renderFormula(g.k)}
+        </div>
+
+        ${g.tip ? `<div class="zone keypoint">
+          <div class="zone-lbl">🎯 核心考點與陷阱提醒</div>
+          <p class="kp-body">${highlightText(g.tip)}</p>
+        </div>` : ""}
+
+        <div class="zone example">
+          <div class="zone-lbl">🔊 必背例句（黃標＝本條考點實戰位置）</div>
+          <p class="slide-ex-id" lang="id">${highlightExample(g)}</p>
+          <p class="slide-ex-zh">${esc(g.zh)}</p>
+          <div class="slide-ex-acts">
+            <button type="button" class="btn sm p" id="sl-play" data-say-ex="${esc(g.id_ex)}" data-gid="${esc(g.id)}">${J.icon.play}<span>聽例句</span> <kbd>R</kbd></button>
+            <button type="button" class="btn sm" id="sl-slow" data-slow-ex="${esc(g.id_ex)}" data-gid="${esc(g.id)}">慢速再聽 <kbd>S</kbd></button>
+            ${GS && GS.isGrad(g.id) ? `<button type="button" class="btn sm" data-grestart="${esc(g.id)}">重新排入 7 次複習</button>` : ""}
+          </div>
+        </div>
+      </article>
+
+      <div class="slide-dots" role="navigation" aria-label="投影片快速跳轉">
+        ${cs.map((x, i) => {
+          const isW = wb[x.id] && wb[x.id].c;
+          const isG = GS && GS.isGrad(x.id);
+          return `<button type="button" class="sdot ${isW ? "wrong" : isG ? "grad" : ""}" data-sidx="${i}" aria-current="${i === slideIdx}" title="${esc(x.id + ' ' + x.p)}">${i + 1}</button>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function renderGridList(cs) {
+    const wb = J.gwrong();
+    if (!cs.length) { $("#gl").innerHTML = `<p class="empty">${emptyStudyMsg()}</p>`; return; }
+    const idxMap = new Map(cs.map((g, i) => [g.id, i]));
     const cats = srsScope() ? [lv === "due" ? "今日到期待複習文法" : "溫故知新（已完成 7 次）"] : [...new Set(cs.map(g => g.c))];
-    $("#gl").innerHTML = cats.map(c => `<h2 class="cat">${esc(c)}</h2><div class="gl">` + (srsScope() ? cs : cs.filter(g => g.c === c)).map(g => {
+    $("#gl").innerHTML = cats.map(c => `<h2 class="cat"><span>${esc(c)}</span><small class="stat">${(srsScope() ? cs : cs.filter(g => g.c === c)).length} 條</small></h2><div class="gl">` + (srsScope() ? cs : cs.filter(g => g.c === c)).map(g => {
       const wc = wb[g.id] && wb[g.id].c;
+      const si = idxMap.get(g.id) || 0;
       return `<article class="card g ${g.id === hit ? "hit" : ""}" id="${g.id}">
-        <div class="hd"><span class="id"><span class="lv ${g.l}">${g.l}</span> ${g.id}</span><span class="btns">${wc ? `<span class="tag bad">錯 ${wc}</span>` : ""}${gsrsTag(g.id)}${g.w ? `<span class="tag">第 ${esc(g.w)} 週</span>` : ""}</span></div>
+        <div class="hd">
+          <span class="id"><span class="lv ${g.l}">${g.l}</span> ${g.id}</span>
+          <span class="btns">
+            ${wc ? `<span class="tag bad">錯 ${wc}</span>` : ""}
+            ${gsrsTag(g.id)}
+            ${g.w ? `<span class="tag">第 ${esc(g.w)} 週</span>` : ""}
+            <button type="button" class="btn sm" data-open-slide="${si}" title="以放大投影片檢視">📽️ 放大</button>
+          </span>
+        </div>
         <div class="pat" lang="id">${esc(g.p)}</div>
-        <div class="mean">${esc(g.m)}</div>
-        <div class="con">結構：${esc(g.k)}</div>
-        ${g.tip ? `<div class="tip">💡 ${esc(g.tip)}</div>` : ""}
-        <button type="button" class="ex" data-say="${esc(g.id_ex)}"><span lang="id"><span class="mic sm" aria-hidden="true">${J.icon.mic}</span> ${esc(g.id_ex)}</span><small>${esc(g.zh)}</small></button>
-        ${GS && GS.isGrad(g.id) ? `<button type="button" class="btn sm" data-grestart="${esc(g.id)}">重新複習</button>` : ""}
+        <div class="mean">${highlightText(g.m)}</div>
+        <div class="con">${renderFormula(g.k)}</div>
+        ${g.tip ? `<div class="tip">🎯 ${highlightText(g.tip)}</div>` : ""}
+        <div class="ex-box">
+          <button type="button" class="ex" data-say="${esc(g.id_ex)}"><span lang="id">${highlightExample(g)}</span><small>${esc(g.zh)}</small></button>
+          <div class="g-acts">
+            <button type="button" class="btn sm" data-say-ex="${esc(g.id_ex)}" data-gid="${esc(g.id)}">🔊 聽例句</button>
+            <button type="button" class="btn sm" data-slow-ex="${esc(g.id_ex)}" data-gid="${esc(g.id)}">慢速</button>
+            ${GS && GS.isGrad(g.id) ? `<button type="button" class="btn sm" data-grestart="${esc(g.id)}">重新複習</button>` : ""}
+          </div>
+        </div>
       </article>`;
     }).join("") + `</div>`).join("");
     if (hit) { const el = document.getElementById(hit); if (el) el.scrollIntoView({ block: "center" }); hit = null; }
   }
-  $("#gl").addEventListener("click", e => {
+
+  function renderStudyView() {
+    const cs = filteredCards();
+    $("#g-slide").hidden = view !== "slide";
+    $("#gl").hidden = view !== "grid";
+    if (view === "slide") renderSlideDeck(cs);
+    else renderGridList(cs);
+  }
+
+  function stepSlide(delta) {
+    const cs = filteredCards();
+    if (!cs.length) return;
+    if (view !== "slide") { view = "slide"; J.save("indo.gram.view", "slide"); renderTop(); renderKbBar(); }
+    slideIdx = Math.max(0, Math.min(cs.length - 1, slideIdx + delta));
+    renderStudyView();
+  }
+
+  $("#g-slide").addEventListener("click", e => {
+    const prev = e.target.closest("#sl-prev"); if (prev) { stepSlide(-1); return; }
+    const next = e.target.closest("#sl-next"); if (next) { stepSlide(1); return; }
+    const dot = e.target.closest("[data-sidx]"); if (dot) { slideIdx = +dot.dataset.sidx; renderStudyView(); return; }
+    const tc = e.target.closest("[data-try-cloze]");
+    if (tc) {
+      const targetId = tc.dataset.tryCloze;
+      mode = "cloze";
+      renderTop();
+      start();
+      const hitQ = clozePool().find(x => x.g === targetId);
+      if (hitQ) { queue = [hitQ, ...queue.filter(x => x !== hitQ)]; newQ(); }
+      return;
+    }
     const rs = e.target.closest("[data-grestart]");
-    if (rs && GS) { GS.restart(rs.dataset.grestart); J.toast("已將該文法重新排入 7 次複習，明天第 1 次"); J.fish && J.fish.scheduleCloudSync(); renderTop(); renderList(); return; }
+    if (rs && GS) { GS.restart(rs.dataset.grestart); J.toast("已將該文法重新排入 7 次複習，明天第 1 次"); J.fish && J.fish.scheduleCloudSync(); renderTop(); renderStudyView(); return; }
+    const play = e.target.closest("[data-say-ex]");
+    if (play) { J.say(play.dataset.sayEx); if (J.fish && play.dataset.gid) J.fish.track("studyGrammar", { id: play.dataset.gid }); return; }
+    const slow = e.target.closest("[data-slow-ex]");
+    if (slow) { J.say(slow.dataset.slowEx, 0.65); if (J.fish && slow.dataset.gid) J.fish.track("studyGrammar", { id: slow.dataset.gid }); return; }
+  });
+
+  $("#gl").addEventListener("click", e => {
+    const os = e.target.closest("[data-open-slide]");
+    if (os) { slideIdx = +os.dataset.openSlide; view = "slide"; J.save("indo.gram.view", "slide"); renderTop(); renderStudyView(); renderKbBar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    const rs = e.target.closest("[data-grestart]");
+    if (rs && GS) { GS.restart(rs.dataset.grestart); J.toast("已將該文法重新排入 7 次複習，明天第 1 次"); J.fish && J.fish.scheduleCloudSync(); renderTop(); renderStudyView(); return; }
+    const play = e.target.closest("[data-say-ex]");
+    if (play) { J.say(play.dataset.sayEx); if (J.fish && play.dataset.gid) J.fish.track("studyGrammar", { id: play.dataset.gid }); return; }
+    const slow = e.target.closest("[data-slow-ex]");
+    if (slow) { J.say(slow.dataset.slowEx, 0.65); if (J.fish && slow.dataset.gid) J.fish.track("studyGrammar", { id: slow.dataset.gid }); return; }
     const b = e.target.closest(".ex"); if (!b) return;
     J.say(b.dataset.say, J.tapRate(b));
     const card = b.closest(".g");
     if (J.fish && card && card.id) J.fish.track("studyGrammar", { id: card.id });
   });
-  $("#g-done-feed").addEventListener("click", () => { J.fish && J.fish.finishStudy(`印尼語 ${lv} 文法背誦完成`); });
-  $("#q").addEventListener("input", renderList);
 
-  /* quizzes */
+  $("#theater-btn").addEventListener("click", () => { theater = !theater; applyTheater(); });
+  $("#q-theater").addEventListener("click", () => { theater = !theater; applyTheater(); });
+  $("#g-done-feed").addEventListener("click", () => { J.fish && J.fish.finishStudy(`印尼語 ${lv} 文法背誦完成`); });
+  $("#q").addEventListener("input", () => { slideIdx = 0; renderStudyView(); });
+
+  /* ---------- quizzes (句型填空 + 易混辨析) ---------- */
   let Q = null, queue = [], right = 0, total = 0;
-  const stat = () => { $("#qst").innerHTML = total ? `答對 <b>${right}/${total}</b>` : "按 1–4 作答，Enter 下一題"; };
-  const refHTML = id => { const g = byId[id]; return g ? `<p class="ref">${id}　<b lang="id">${esc(g.p)}</b>　${esc(g.m)}${g.tip ? `<br><small>💡 ${esc(g.tip)}</small>` : ""}</p>` : ""; };
+  const stat = () => { $("#qst").innerHTML = total ? `答對 <b>${right}/${total}</b>` : "按 1–4 作答，Enter / → 下一題"; };
+  const refHTML = id => {
+    const g = byId[id];
+    if (!g) return "";
+    return `<div class="ref"><b>${esc(id)}</b>　<b lang="id">${esc(g.p)}</b>　${highlightText(g.m)}${g.tip ? `<div style="margin-top:6px">🎯 ${highlightText(g.tip)}</div>` : ""}</div>`;
+  };
+
+  $("#qbox").addEventListener("click", e => {
+    const slow = e.target.closest("[data-q-slow]");
+    if (slow) { e.stopPropagation(); J.say(slow.dataset.qSlow, 0.65); return; }
+    const play = e.target.closest("[data-q-play]");
+    if (play) { e.stopPropagation(); J.say(play.dataset.qPlay); }
+  });
+
   function newQ() {
     const box = $("#qbox");
+    curQuizFull = "";
     if (mode === "cloze") {
       const all = clozePool();
       if (!all.length) {
-        const msg = lv === "due" ? "今天的文法填空複習都完成了！（若尚有待複習文法可切到「意思配對」或「速記」）"
+        const msg = lv === "due" ? "今天的文法填空複習都完成了！（若尚有待複習文法可切到「意思配對」或「速記投影片」）"
           : wrongOnly ? "這個範圍沒有文法錯題填空。" : "這個級數還沒有填空題。";
         box.innerHTML = `<p class="empty">${msg}</p>`; Q = null; return;
       }
@@ -174,67 +542,192 @@
       const it = queue.shift();
       const others = [...new Set(allCloze.map(x => x.a))].filter(a => a !== it.a);
       const opts = shuffle([it.a, ...shuffle(others).slice(0, 3)]);
-      const sent = esc(it.q).replace(/（[\s　]*）/, `<span class="blank">？</span>`), full = it.q.replace(/（[\s　]*）/, it.a);
+      const sent = esc(it.q).replace(/（[\s　]*）/, `<span class="blank">？</span>`);
+      const full = it.q.replace(/（[\s　]*）/, it.a);
       Q = J.mcq({
         box, idw: true, long: true,
-        promptHTML: `<div class="ask">選出填入空格的印尼語文法／詞彙</div><div class="sent" lang="id">${sent}</div><div class="sub">${esc(it.hint)}</div>`,
+        promptHTML: `<div class="ask">選出填入空格的印尼語文法／詞彙</div><div class="sent" lang="id">${sent}</div><div class="sub">${highlightText(it.hint)}</div>
+          <div class="quiz-audio-bar" hidden>
+            <button type="button" class="btn sm p" data-q-play="${esc(full)}">${J.icon.play}<span>重聽例句</span> <kbd>R</kbd></button>
+            <button type="button" class="btn sm" data-q-slow="${esc(full)}">慢速再聽 <kbd>S</kbd></button>
+          </div>`,
         options: opts.map(esc), answer: opts.indexOf(it.a),
-        feedback: ok => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${J.mic(full, "重聽例句")}<span lang="id" class="idw" style="font-weight:700">${esc(full)}</span></div>${refHTML(it.g)}${ok ? "" : `<p class="stat">已加入文法錯題本</p>`}`,
-        onAnswer: ok => { total++; if (ok) right++; stat(); J.say(full); recordGram(byId[it.g], ok); }
+        feedback: ok => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${J.mic(full, "重聽例句")}<span lang="id" class="idw" style="font-weight:800;font-size:18px">${esc(full)}</span></div>${refHTML(it.g)}${ok ? "" : `<p class="stat" style="margin-top:6px">已加入文法錯題本</p>`}`,
+        onAnswer: ok => {
+          curQuizFull = full;
+          const b = $(".prompt .blank", box); if (b) { b.textContent = it.a; b.classList.add("filled"); }
+          const ab = $(".quiz-audio-bar", box); if (ab) ab.hidden = false;
+          total++; if (ok) right++; stat(); J.say(full); recordGram(byId[it.g], ok);
+        }
       });
-      $("#qnote").textContent = "答對自動納入七次間隔複習；答錯自動收進文法錯題本，答完會朗讀完整例句。";
+      $("#qnote").textContent = "按 1–4 作答，答完自動填入空格並顯示重聽按鈕（R 重聽／S 慢速／Enter 或 → 下一題）。";
     } else {
       if (!queue.length) queue = shuffle(G.contrast);
       const it = queue.shift();
       const sent = esc(it.q).replace(/（[\s　]*）/, `<span class="blank">？</span>`);
-      const full = it.q.replace(/（[\s　]*）/, it.o[it.a]);
+      const ansTxt = it.o[it.a];
+      const full = it.q.replace(/（[\s　]*）/, ansTxt);
+      const speakable = /^[A-Za-z]/.test(full);
       const optList = it.o.map((txt, idx) => ({ txt, ok: idx === it.a }));
       const sh = shuffle(optList);
       Q = J.mcq({
         box, idw: true, long: true,
-        promptHTML: `<div class="ask">易混辨析：選出最道地、正確的一個</div><div class="sent" lang="id">${sent}</div>`,
+        promptHTML: `<div class="ask">易混辨析：選出最道地、正確的一個</div><div class="sent" lang="id">${sent}</div>
+          ${speakable ? `<div class="quiz-audio-bar" hidden>
+            <button type="button" class="btn sm p" data-q-play="${esc(full)}">${J.icon.play}<span>重聽例句</span> <kbd>R</kbd></button>
+            <button type="button" class="btn sm" data-q-slow="${esc(full)}">慢速再聽 <kbd>S</kbd></button>
+          </div>` : ""}`,
         options: sh.map(x => esc(x.txt)), answer: sh.findIndex(x => x.ok),
-        feedback: ok => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${/^[A-Za-z]/.test(full) ? J.mic(full, "重聽例句") : ""}<span lang="id" class="idw" style="font-weight:700">${esc(full)}</span></div><p>${esc(it.x)}</p>`,
-        onAnswer: ok => { total++; if (ok) right++; stat(); if (/^[A-Za-z]/.test(full)) J.say(full); J.fish && J.fish.track("grammar", { ok }); }
+        feedback: ok => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${speakable ? J.mic(full, "重聽例句") : ""}<span lang="id" class="idw" style="font-weight:800;font-size:18px">${esc(full)}</span></div><div class="ref">🎯 ${highlightText(it.x)}</div>`,
+        onAnswer: ok => {
+          curQuizFull = speakable ? full : "";
+          const b = $(".prompt .blank", box); if (b) { b.textContent = ansTxt; b.classList.add("filled"); }
+          const ab = $(".quiz-audio-bar", box); if (ab) ab.hidden = false;
+          total++; if (ok) right++; stat(); if (speakable) J.say(full); J.fish && J.fish.track("grammar", { ok });
+        }
       });
       $("#qnote").textContent = "精選華語母語者最常混淆的 16 組：tidak/bukan、kami/kita、bisa/boleh、Selamat tinggal/jalan、minum obat、第一人稱被動⋯⋯";
     }
   }
   $("#qnext").addEventListener("click", newQ);
-  J.keys(() => (mode === "cloze" || mode === "contrast") ? Q : null, newQ);
 
-  /* matching */
-  let mq = [];
+  /* ---------- matching (意思配對，支援 1–5 + A–E 全鍵盤快速配對) ---------- */
+  let mq = [], curMatchApi = null;
+  function decorateMatchKeys() {
+    $$("#board .col.l .mc").forEach((b, i) => {
+      if (!$(".mkbd", b)) b.insertAdjacentHTML("afterbegin", `<kbd class="mkbd">${i + 1}</kbd>`);
+    });
+    const letters = ["A", "B", "C", "D", "E"];
+    $$("#board .col.r .mc").forEach((b, i) => {
+      if (!$(".mkbd", b)) b.insertAdjacentHTML("afterbegin", `<kbd class="mkbd">${letters[i] || (i + 6)}</kbd>`);
+    });
+  }
   function newMatch() {
     const poolC = cards(true);
-    if (!poolC.length) { $("#board").innerHTML = `<p class="empty">${lv === "due" ? "今天的文法複習都做完了！" : "這個範圍目前沒有可配對的文法。"}</p>`; $("#mst").textContent = ""; return; }
+    if (!poolC.length) { $("#board").innerHTML = `<p class="empty">${lv === "due" ? "今天的文法複習都做完了！" : "這個範圍目前沒有可配對的文法。"}</p>`; $("#mst").textContent = ""; curMatchApi = null; return; }
     const idSet = new Set(poolC.map(g => g.id));
     mq = mq.filter(g => idSet.has(g.id));
     if (mq.length < Math.min(5, poolC.length)) mq = mq.concat(lv === "due" ? poolC.slice() : shuffle(poolC));
     const pick = []; while (pick.length < Math.min(5, poolC.length) && mq.length) { const g = mq.shift(); if (!pick.some(x => x.id === g.id || x.m === g.m)) pick.push(g); }
     let miss = 0;
-    const m = J.match($("#board"), pick.map(g => ({ item: g, l: esc(g.p), r: esc(g.m) })), {
-      lh: "印尼語句型", rh: "意思",
+    const m = J.match($("#board"), pick.map(g => ({ item: g, l: `<span class="mc-txt">${esc(g.p)}</span>`, r: `<span class="mc-txt">${esc(g.m)}</span>` })), {
+      lh: "印尼語句型（鍵盤 1–5）", rh: "意思（鍵盤 A–E）",
       onCardClick: (p, side) => { if (side === "l") J.say(p.item.id_ex); },
       onMatch: (p, ok, side) => { if (ok) { if (side !== "l") J.say(p.item.id_ex); } else miss++; $("#mst").innerHTML = `這組連錯 <b>${miss}</b> 次`; recordGram(p.item, ok); },
       onDone: () => { J.fish && J.fish.track("matchGroup"); },
-      next: newMatch
+      next: newMatch,
+      again: m2 => { curMatchApi = m2; decorateMatchKeys(); }
     });
-    $("#mst").textContent = "配對成功會念出例句並記錄七次複習";
+    curMatchApi = m;
+    decorateMatchKeys();
+    $("#mst").textContent = "配對成功會念出例句並記錄七次複習（可用 1–5 與 A–E 配對）";
     $("#mshow").onclick = () => m.reveal();
   }
   $("#mnew").addEventListener("click", newMatch);
 
+  /* ---------- 統一全站鍵盤導覽系統 ---------- */
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey) return;
+    const inField = e.target && e.target.matches("input,select,textarea");
+    if (inField) {
+      if (e.key === "Escape") { e.target.blur(); }
+      return;
+    }
+
+    const k = e.key;
+    const kl = k.toLowerCase();
+
+    // Alt+1..4 或 [ / ] 切換四大模式
+    const modeKeys = modes().map(x => x[0]);
+    if (e.altKey && /^[1-4]$/.test(k)) {
+      e.preventDefault();
+      mode = modeKeys[+k - 1] || mode;
+      renderTop(); start(); return;
+    }
+    if (e.altKey) return;
+
+    if (k === "[" || k === "]") {
+      e.preventDefault();
+      const idx = modeKeys.indexOf(mode);
+      mode = modeKeys[(idx + (k === "]" ? 1 : -1) + modeKeys.length) % modeKeys.length];
+      renderTop(); start(); return;
+    }
+    if (k === "Escape" && theater) {
+      theater = false; applyTheater(); return;
+    }
+    if (kl === "f") {
+      e.preventDefault();
+      theater = !theater; applyTheater(); return;
+    }
+    if (k === "/" && mode === "list") {
+      e.preventDefault();
+      $("#q").focus(); return;
+    }
+
+    // 1. 速記投影片／清單鍵盤控制
+    if (mode === "list") {
+      if (kl === "v") {
+        e.preventDefault();
+        view = view === "slide" ? "grid" : "slide";
+        J.save("indo.gram.view", view);
+        renderTop(); renderStudyView(); renderKbBar(); return;
+      }
+      if (k === "ArrowRight" || k === "PageDown" || kl === "d") { e.preventDefault(); stepSlide(1); return; }
+      if (k === "ArrowLeft" || k === "PageUp" || kl === "a") { e.preventDefault(); stepSlide(-1); return; }
+      if (k === "Home") { e.preventDefault(); slideIdx = 0; renderStudyView(); return; }
+      if (k === "End") { e.preventDefault(); const cs = filteredCards(); slideIdx = Math.max(0, cs.length - 1); renderStudyView(); return; }
+      if (k === " " || kl === "r" || kl === "s") {
+        const cs = filteredCards();
+        if (cs.length && view === "slide") {
+          e.preventDefault();
+          const g = cs[Math.max(0, Math.min(cs.length - 1, slideIdx))];
+          if (g) { J.say(g.id_ex, kl === "s" ? 0.65 : undefined); J.fish && J.fish.track("studyGrammar", { id: g.id }); }
+        }
+        return;
+      }
+      return;
+    }
+
+    // 2. 句型填空 & 易混辨析鍵盤控制
+    if (mode === "cloze" || mode === "contrast") {
+      if (!Q) return;
+      if (/^[1-4]$/.test(k) && !Q.done) { e.preventDefault(); Q.choose(+k - 1); return; }
+      if ((k === "Enter" || k === "ArrowRight") && Q.done) { e.preventDefault(); newQ(); return; }
+      if ((kl === "r" || k === " ") && Q.done && curQuizFull) { e.preventDefault(); J.say(curQuizFull); return; }
+      if (kl === "s" && Q.done && curQuizFull) { e.preventDefault(); J.say(curQuizFull, 0.65); return; }
+      return;
+    }
+
+    // 3. 意思配對鍵盤控制（1-5 選左欄，A-E 或 6-0 選右欄，H 看答案，N 換一組）
+    if (mode === "match") {
+      if (/^[1-5]$/.test(k)) {
+        const btn = $$("#board .col.l .mc")[+k - 1];
+        if (btn && !btn.classList.contains("ok")) { e.preventDefault(); btn.click(); }
+        return;
+      }
+      const rightMap = { a: 0, b: 1, c: 2, d: 3, e: 4, "6": 0, "7": 1, "8": 2, "9": 3, "0": 4 };
+      if (kl in rightMap) {
+        const btn = $$("#board .col.r .mc")[rightMap[kl]];
+        if (btn && !btn.classList.contains("ok")) { e.preventDefault(); btn.click(); }
+        return;
+      }
+      if (kl === "h" && curMatchApi) { e.preventDefault(); curMatchApi.reveal(); return; }
+      if (kl === "n" || (k === "Enter" && !$("#board .win")?.hidden)) { e.preventDefault(); newMatch(); return; }
+    }
+  });
+
   function start() {
-    queue = []; mq = []; right = total = 0;
+    queue = []; mq = []; right = total = 0; curQuizFull = "";
     $("#s-list").hidden = mode !== "list";
     $("#s-quiz").hidden = !(mode === "cloze" || mode === "contrast");
     $("#s-match").hidden = mode !== "match";
-    if (mode === "list") renderList();
+    renderKbBar();
+    if (mode === "list") renderStudyView();
     else if (mode === "match") newMatch();
     else { stat(); newQ(); }
   }
-  window.addEventListener("indo-cloud-sync", () => { renderTop(); if (mode === "list") renderList(); });
+  window.addEventListener("indo-cloud-sync", () => { renderTop(); if (mode === "list") renderStudyView(); });
+  applyTheater();
   renderTop(); start();
 })();
 </script>

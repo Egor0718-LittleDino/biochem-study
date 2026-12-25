@@ -39,6 +39,13 @@
 .fb .eg{margin-top:6px;text-align:left}
 .fb .eg .ej{font:600 16px/1.55 var(--font-id)}
 .fb .eg p{margin:0;color:var(--muted);font-size:14px}
+.fb-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;text-align:left}
+.fb-hint{margin:8px 0 0;font-size:13px;color:var(--muted);text-align:left}
+.cloze-audio{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.cloze-audio .btn.sm svg{width:16px;height:16px;flex:none}
+.prompt .sent .blank.filled{border-bottom-color:var(--ok);color:var(--ok);background:var(--ok-soft);border-radius:8px;padding:0 8px}
+.slow-chip{border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 12.5px/1 var(--font-body);min-height:30px;padding:0 9px;border-radius:999px;cursor:pointer;flex:none;transition:border-color .15s,color .15s,background .15s}
+.slow-chip:hover{border-color:var(--ai);color:var(--ink);background:var(--sunk)}
 </style>
 </head>
 <body>
@@ -267,8 +274,12 @@
     const clean = String(w.e || "").replace(/[?!.,()…]/g, "").split(/\s*[\/＝=]\s*/)[0].replace(/^-/, "").trim();
     if (clean.length < 2) return null;
     const rx = new RegExp(`(^|[^a-zA-Z])(${clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})($|[^a-zA-Z])`, "i");
-    if (!rx.test(sent)) return null;
-    return esc(sent.replace(rx, "$1__BLANK__$3")).replace("__BLANK__", `<span class="blank">？</span>`);
+    const m = sent.match(rx);
+    if (!m) return null;
+    return {
+      html: esc(sent.replace(rx, "$1__BLANK__$3")).replace("__BLANK__", `<span class="blank">？</span>`),
+      matched: m[2]
+    };
   }
 
   let vcards = [];
@@ -319,13 +330,33 @@
 
   /* ----- MCQ modes: zh, cloze, listen ----- */
   let Q = null;
-  function fbDetail(w) {
+  function fbDetail(w, withInspectHint) {
     const x = exOf(w);
-    return `<span class="w" lang="id">${esc(w.e)}</span><span class="r">${esc(w.pos)}・${esc(w.l)}</span>
-      <p>${esc(w.m)}</p>
-      ${x ? `<p class="xp">${esc(x[3])}</p><div class="eg"><div class="el">${J.mic(x[1], "念例句")}<span class="ej" lang="id">${esc(x[1])}</span></div><p>${esc(x[2])}</p></div>` : ""}
-      ${affixBlock(w, false)}`;
+    return `<div class="fb-hd">${J.mic(w.e, "念單字 " + w.e)}<span class="w" lang="id">${esc(w.e)}</span><span class="lv ${w.l}">${w.l}</span><span class="tag">${esc(w.pos)}</span>${examTags(w)}<button type="button" class="slow-chip" data-play-slow="${esc(w.e)}">慢速念字</button></div>
+      <p style="text-align:left;margin-top:6px"><b>${esc(w.m)}</b></p>
+      ${x ? `<p class="xp">${esc(x[3])}</p><div class="eg"><div class="el">${J.mic(x[1], "念例句")}<span class="ej" lang="id">${esc(x[1])}</span><button type="button" class="slow-chip" data-play-slow="${esc(x[1])}">慢速</button></div><p>${esc(x[2])}</p></div>` : ""}
+      ${affixBlock(w, false)}
+      ${withInspectHint ? `<p class="fb-hint">點上方任一選項可聽發音並展開該選項的詳細中文意思與例句。</p>` : ""}`;
   }
+  function optionDetailCard(optWord, meta) {
+    const x = exOf(optWord);
+    const badge = meta.isAnswer
+      ? `<span class="tag" style="color:var(--ok);border-color:var(--ok);background:var(--ok-soft)">✓ 本題正解</span>`
+      : meta.isChosen
+        ? `<span class="tag bad" style="background:var(--bad-soft)">✕ 你選的錯誤選項</span>`
+        : `<span class="tag fix">干擾選項詳解</span>`;
+    return `<div class="opt-inspect-top">${badge}<span class="stat" style="font-size:13px">點擊其他選項可切換查看</span><button type="button" class="slow-chip" data-close-inspect aria-label="收合選項詳解">收合 ✕</button></div>
+      <div class="fb-hd" style="margin-top:8px">${J.mic(optWord.e, "念單字 " + optWord.e)}<span class="w" lang="id">${esc(optWord.e)}</span><span class="lv ${optWord.l}">${optWord.l}</span><span class="tag">${esc(optWord.pos)}</span>${examTags(optWord)}<button type="button" class="slow-chip" data-play-slow="${esc(optWord.e)}">慢速念字</button></div>
+      <p class="opt-inspect-mean">${esc(optWord.m)}</p>
+      ${x ? `<p class="xp"><b>詳解</b>${esc(x[3])}</p><div class="eg"><div class="el">${J.mic(x[1], "念例句")}<span class="ej" lang="id">${esc(x[1])}</span><button type="button" class="slow-chip" data-play-slow="${esc(x[1])}">慢速</button></div><p>${esc(x[2])}</p></div>` : ""}
+      ${affixBlock(optWord, false)}`;
+  }
+  $("#qbox").addEventListener("click", e => {
+    const slowBtn = e.target.closest("[data-play-slow]");
+    if (slowBtn) { e.stopPropagation(); J.say(slowBtn.dataset.playSlow, 0.65); return; }
+    const playBtn = e.target.closest("[data-play-norm]");
+    if (playBtn) { e.stopPropagation(); J.say(playBtn.dataset.playNorm); }
+  });
   function newQ() {
     const box = $("#qbox");
     const filter = mode === "listen" ? (w => !/[…＝]/.test(w.e)) : mode === "cloze" ? (w => !!blankExample(w, exOf(w))) : null;
@@ -336,35 +367,56 @@
       Q = J.mcq({
         box, idw: true, long: true,
         promptHTML: `<div class="ask">選出對應的印尼語</div><div class="mid">${esc(w.m)}</div><div class="sub">${esc(w.pos)}・${esc(w.l)}</div>`,
-        options: os.map(x => esc(x.e)), answer: os.indexOf(w),
-        feedback: () => fbDetail(w),
+        options: os.map(x => esc(x.e)),
+        optionSubs: os.map(x => esc(J.short(x.m))),
+        answer: os.indexOf(w),
+        feedback: () => fbDetail(w, true),
+        onInspect: (idx, meta) => { J.sayWord(os[idx]); return optionDetailCard(os[idx], meta); },
         onAnswer: ok => { J.sayWord(w); record(w, ok); }
       });
-      $("#qnote").textContent = "看中文主動回想印尼語，答對自動排入七次間隔複習，答錯收進錯字本。";
+      $("#qnote").textContent = "看中文主動回想印尼語，答完後各選項都會顯示中文意思，點任一選項可聽發音並查看詳細解釋。";
     } else if (mode === "cloze") {
-      const x = exOf(w), blanked = blankExample(w, x);
+      const x = exOf(w), blankInfo = blankExample(w, x);
       const ds = distract(w, 3, "e"), os = shuffle([w, ...ds]);
       Q = J.mcq({
         box, idw: true, long: true,
-        promptHTML: `<div class="ask">依句意選出最適合填入空格的印尼語</div><div class="sent" lang="id">${blanked}</div><div class="sub">${esc(x[2])}</div>`,
-        options: os.map(k => esc(k.e)), answer: os.indexOf(w),
-        feedback: () => fbDetail(w),
-        onAnswer: ok => { J.say(x[1]); record(w, ok); }
+        promptHTML: `<div class="ask">依句意選出最適合填入空格的印尼語</div><div class="sent" lang="id">${blankInfo.html}</div><div class="sub">${esc(x[2])}</div>
+          <div class="cloze-audio" hidden>
+            <button type="button" class="btn sm p" data-play-norm="${esc(x[1])}">${J.icon.play}<span>重聽例句</span></button>
+            <button type="button" class="btn sm" data-play-slow="${esc(x[1])}"><span>慢速再聽</span></button>
+            <button type="button" class="btn sm" data-play-norm="${esc(w.e)}">${J.icon.mic}<span>念答案字</span></button>
+          </div>`,
+        options: os.map(k => esc(k.e)),
+        optionSubs: os.map(k => esc(J.short(k.m))),
+        answer: os.indexOf(w),
+        feedback: () => fbDetail(w, true),
+        onInspect: (idx, meta) => { J.sayWord(os[idx]); return optionDetailCard(os[idx], meta); },
+        onAnswer: ok => {
+          const b = $(".prompt .blank", box);
+          if (b) { b.textContent = blankInfo.matched; b.classList.add("filled"); }
+          const ca = $(".cloze-audio", box);
+          if (ca) ca.hidden = false;
+          J.say(x[1]);
+          record(w, ok);
+        }
       });
-      $("#qnote").textContent = "語境例句填空是最強的主動回想記憶法！答完自動朗讀完整例句。";
+      $("#qnote").textContent = "答完會填入完整例句並顯示「重聽例句／慢速再聽」按鈕；四個選項都會顯示中文，點錯誤選項可聽發音並展開完整詳解與例句！";
     } else {
       const ds = distract(w, 3, "m"), os = shuffle([w, ...ds]);
       Q = J.mcq({
         box, long: true,
         promptHTML: `<div class="ask">聽發音選出中文意思</div><div class="listen"><button type="button" class="play" id="lp" aria-label="播放發音">${J.icon.play}</button><button type="button" class="btn sm" id="ls">慢速再聽</button></div>`,
-        options: os.map(x => esc(J.short(x.m))), answer: os.indexOf(w),
-        feedback: () => fbDetail(w),
+        options: os.map(x => esc(J.short(x.m))),
+        optionSubs: os.map(x => `<span lang="id">${esc(x.e)}</span>`),
+        answer: os.indexOf(w),
+        feedback: () => fbDetail(w, true),
+        onInspect: (idx, meta) => { J.sayWord(os[idx]); return optionDetailCard(os[idx], meta); },
         onAnswer: ok => { record(w, ok); }
       });
       $("#lp").onclick = () => J.sayWord(w);
       $("#ls").onclick = () => J.sayWord(w, 0.65);
       J.sayWord(w);
-      $("#qnote").textContent = "點紅色圓鈕重播，點「慢速再聽」降速確認每個音節。非數字單字聽力題已同步計入魚堡「聽力」達標與七次精熟系統！";
+      $("#qnote").textContent = "點紅色圓鈕重播，點「慢速再聽」降速確認每個音節；答完可點任一錯誤選項聽發音並查看詳細意思！";
     }
   }
   $("#qnext").addEventListener("click", newQ);

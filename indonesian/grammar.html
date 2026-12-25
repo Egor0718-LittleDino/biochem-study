@@ -179,7 +179,7 @@
         box, idw: true, long: true,
         promptHTML: `<div class="ask">選出填入空格的印尼語文法／詞彙</div><div class="sent" lang="id">${sent}</div><div class="sub">${esc(it.hint)}</div>`,
         options: opts.map(esc), answer: opts.indexOf(it.a),
-        feedback: ok => `<p lang="id" class="idw" style="font-weight:700">${esc(full)}</p>${refHTML(it.g)}${ok ? "" : `<p class="stat">已加入文法錯題本</p>`}`,
+        feedback: ok => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${J.mic(full, "重聽例句")}<span lang="id" class="idw" style="font-weight:700">${esc(full)}</span></div>${refHTML(it.g)}${ok ? "" : `<p class="stat">已加入文法錯題本</p>`}`,
         onAnswer: ok => { total++; if (ok) right++; stat(); J.say(full); recordGram(byId[it.g], ok); }
       });
       $("#qnote").textContent = "答對自動納入七次間隔複習；答錯自動收進文法錯題本，答完會朗讀完整例句。";
@@ -194,7 +194,7 @@
         box, idw: true, long: true,
         promptHTML: `<div class="ask">易混辨析：選出最道地、正確的一個</div><div class="sent" lang="id">${sent}</div>`,
         options: sh.map(x => esc(x.txt)), answer: sh.findIndex(x => x.ok),
-        feedback: ok => `<p lang="id" class="idw" style="font-weight:700">${esc(full)}</p><p>${esc(it.x)}</p>`,
+        feedback: ok => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${/^[A-Za-z]/.test(full) ? J.mic(full, "重聽例句") : ""}<span lang="id" class="idw" style="font-weight:700">${esc(full)}</span></div><p>${esc(it.x)}</p>`,
         onAnswer: ok => { total++; if (ok) right++; stat(); if (/^[A-Za-z]/.test(full)) J.say(full); J.fish && J.fish.track("grammar", { ok }); }
       });
       $("#qnote").textContent = "精選華語母語者最常混淆的 16 組：tidak/bukan、kami/kita、bisa/boleh、Selamat tinggal/jalan、minum obat、第一人稱被動⋯⋯";

@@ -254,6 +254,79 @@
   ];
 
   let voiceOn = J.load("indo.voice", true), idVoice = null;
+  const clampVol = v => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(1, Math.round(n * 100) / 100)) : 0.85; };
+  let voiceVol = clampVol(J.load("indo.vol", 0.85));
+  let prevVoiceVol = voiceVol > 0.05 ? voiceVol : 0.85;
+  const effVol = () => (voiceOn ? voiceVol : 0);
+  const boundAudios = new Set();
+  const voiceBtnSyncers = [];
+  const VOL_SVG_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
+  const VOL_SVG_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+  function syncAudioOutputs() {
+    const v = effVol();
+    boundAudios.forEach(a => { try { a.volume = v; a.muted = v <= 0.001; } catch (e) {} });
+  }
+  function syncVolUI() {
+    const pct = Math.round(effVol() * 100);
+    const muted = !voiceOn || voiceVol <= 0.001;
+    J.$$(".vol-ctl").forEach(box => {
+      box.classList.toggle("muted", muted);
+      const mb = box.querySelector(".vol-mute");
+      if (mb) {
+        mb.innerHTML = muted ? VOL_SVG_OFF : VOL_SVG_ON;
+        mb.setAttribute("aria-pressed", String(!muted));
+        mb.title = muted ? "點擊取消靜音" : "點擊靜音";
+      }
+      const rg = box.querySelector(".vol-range");
+      if (rg && Number(rg.value) !== pct) rg.value = String(pct);
+      const lb = box.querySelector(".vol-pct");
+      if (lb) lb.textContent = pct + "%";
+    });
+    voiceBtnSyncers.forEach(fn => { try { fn(); } catch (e) {} });
+  }
+  J.bindAudio = a => { if (a) { boundAudios.add(a); try { a.volume = effVol(); a.muted = effVol() <= 0.001; } catch (e) {} } return a; };
+  J.getVolume = () => effVol();
+  J.setVolume = v => {
+    voiceVol = clampVol(v);
+    if (voiceVol > 0.02) { prevVoiceVol = voiceVol; if (!voiceOn) { voiceOn = true; J.save("indo.voice", true); } }
+    J.save("indo.vol", voiceVol);
+    if (voiceVol <= 0.001 && window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
+    syncAudioOutputs();
+    syncVolUI();
+    return effVol();
+  };
+  J.toggleVoice = () => {
+    if (voiceOn && voiceVol > 0.001) {
+      prevVoiceVol = voiceVol;
+      voiceOn = false;
+      J.save("indo.voice", false);
+      ++playSeq; stopAudio();
+    } else {
+      voiceOn = true;
+      if (voiceVol <= 0.001) { voiceVol = prevVoiceVol || 0.85; J.save("indo.vol", voiceVol); }
+      J.save("indo.voice", true);
+    }
+    syncAudioOutputs();
+    syncVolUI();
+    return voiceOn;
+  };
+  J.volControlHTML = () => {
+    const pct = Math.round(effVol() * 100);
+    const muted = !voiceOn || voiceVol <= 0.001;
+    return `<div class="vol-ctl${muted ? " muted" : ""}" role="group" aria-label="音量大小調節"><button type="button" class="vol-mute" data-vol-mute aria-label="語音靜音開關" aria-pressed="${!muted}" title="${muted ? "點擊取消靜音" : "點擊靜音"}">${muted ? VOL_SVG_OFF : VOL_SVG_ON}</button><button type="button" class="vol-step" data-vstep="-10" aria-label="降低音量">−</button><input type="range" class="vol-range" min="0" max="100" step="1" value="${pct}" aria-label="音量大小"><button type="button" class="vol-step" data-vstep="10" aria-label="提高音量">＋</button><span class="vol-pct" aria-live="polite">${pct}%</span></div>`;
+  };
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-vol-mute]")) { J.toggleVoice(); return; }
+    const sb = e.target.closest("[data-vstep]");
+    if (sb) {
+      const base = voiceOn ? Math.round(voiceVol * 100) : 0;
+      J.setVolume((base + Number(sb.dataset.vstep || 0)) / 100);
+    }
+  });
+  document.addEventListener("input", e => {
+    const rg = e.target.closest(".vol-range");
+    if (rg) J.setVolume(Number(rg.value) / 100);
+  });
   let curVoiceId = J.load("indo.voiceId", "gemini:Zephyr");
   if (!J.VOICES.some(v => v.id === curVoiceId)) curVoiceId = "gemini:Zephyr";
   J.getVoice = () => J.VOICES.find(v => v.id === curVoiceId) || J.VOICES[0];
@@ -399,6 +472,7 @@
 
   const player = new Audio();
   player.preload = "auto";
+  J.bindAudio(player);
   const clipBlobCache = new Map();
   const clipMissing = new Set();
   const gemMem = new Map();
@@ -710,7 +784,7 @@
 
   let noVoiceWarned = false;
   J.speak = (text, rate) => {
-    if (!voiceOn || !window.speechSynthesis || !text) return;
+    if (!voiceOn || effVol() <= 0.001 || !window.speechSynthesis || !text) return;
     if (!idVoice) pickVoice();
     if (!idVoice) {
       if (!noVoiceWarned) { noVoiceWarned = true; J.toast("這句真人語音尚在載入，且裝置無印尼語語音包（避免念成英文／中文先略過）"); }
@@ -723,12 +797,13 @@
       u.voice = idVoice;
       const baseRate = Number(J.load("indo.rate", 1)) || 1;
       u.rate = Math.max(0.55, Math.min(1.4, (rate && rate < 0.85 ? 0.78 : 0.94) * baseRate));
+      u.volume = effVol();
       speechSynthesis.speak(u);
     } catch (e) {}
   };
 
   J.say = async (text, rate) => {
-    if (!voiceOn || !text) return;
+    if (!voiceOn || effVol() <= 0.001 || !text) return;
     const spoken = toSpokenIndonesian(text);
     if (!spoken) return;
     const mySeq = ++playSeq;
@@ -862,9 +937,10 @@
   }
 
   J.voiceBtn = el => {
-    const set = () => { el.textContent = "發音：" + (voiceOn ? "開" : "關"); el.setAttribute("aria-pressed", voiceOn); };
+    const set = () => { const on = voiceOn && voiceVol > 0.001; el.textContent = "發音：" + (on ? `開 (${Math.round(voiceVol * 100)}%)` : "關"); el.setAttribute("aria-pressed", on); };
+    voiceBtnSyncers.push(set);
     set();
-    el.addEventListener("click", () => { voiceOn = !voiceOn; J.save("indo.voice", voiceOn); set(); if (!voiceOn) { ++playSeq; stopAudio(); } });
+    el.addEventListener("click", () => { J.toggleVoice(); });
     const voiceSel = buildVoiceSelect(false);
     const rateSel = document.createElement("select");
     rateSel.className = "voice-pick";
@@ -892,7 +968,11 @@
     const el = document.createElement("header"); el.className = "top";
     el.innerHTML = `<a class="brand" href="index.html"><span class="seal">印</span><span>印尼語學習站</span></a>
     <nav class="nav" aria-label="主選單">${items.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
-    el.appendChild(buildVoiceSelect(true));
+    const tools = document.createElement("div");
+    tools.className = "top-tools";
+    tools.appendChild(buildVoiceSelect(true));
+    tools.insertAdjacentHTML("beforeend", J.volControlHTML());
+    el.appendChild(tools);
     const wrap = document.querySelector(".wrap");
     wrap.prepend(el);
     if (J.fish && J.fish.mount) J.fish.mount(el);
@@ -905,23 +985,78 @@
     el.onclick = e => { const b = e.target.closest("button"); if (!b) return; J.$$("button", el).forEach(x => x.setAttribute("aria-pressed", x === b)); onPick(b.dataset.v); };
   };
 
-  /* single-choice question renderer */
+  /* single-choice question renderer (supports post-answer option glosses & click-to-inspect detail panel) */
   J.mcq = cfg => {
-    const { box } = cfg; let done = false;
+    const { box } = cfg; let done = false, chosenIdx = -1, inspectIdx = -1;
     box.innerHTML = `<div class="prompt">${cfg.promptHTML}</div>
-      <div class="opts ${cfg.long ? "long" : ""}" role="group" aria-label="選項">${cfg.options.map((o, i) => `<button type="button" class="opt ${cfg.idw ? "idw" : ""}" data-i="${i}"><kbd>${i + 1}</kbd><span>${o}</span></button>`).join("")}</div>
+      <div class="opts ${cfg.long ? "long" : ""}" role="group" aria-label="選項">${cfg.options.map((o, i) => `<button type="button" class="opt ${cfg.idw ? "idw" : ""}" data-i="${i}"><kbd>${i + 1}</kbd><span class="opt-body"><span class="opt-main">${o}</span><small class="opt-sub" hidden></small></span><span class="opt-cue" hidden aria-hidden="true">詳解 ▸</span></button>`).join("")}</div>
+      <div class="opt-inspect" hidden aria-live="polite"></div>
       <div class="fb" hidden aria-live="polite"></div>`;
     const fb = J.$(".fb", box);
+    const inspectBox = J.$(".opt-inspect", box);
+    const optsEl = J.$(".opts", box);
+
+    const setInspect = idx => {
+      if (!done || typeof cfg.onInspect !== "function") return;
+      if (idx < 0 || idx === inspectIdx) {
+        inspectIdx = -1;
+        inspectBox.hidden = true;
+        inspectBox.innerHTML = "";
+        J.$$(".opt", box).forEach(b => { b.classList.remove("inspecting"); b.setAttribute("aria-expanded", "false"); });
+        return;
+      }
+      inspectIdx = idx;
+      J.$$(".opt", box).forEach((b, k) => {
+        const active = k === idx;
+        b.classList.toggle("inspecting", active);
+        b.setAttribute("aria-expanded", active ? "true" : "false");
+      });
+      const html = cfg.onInspect(idx, { isAnswer: idx === cfg.answer, isChosen: idx === chosenIdx, box, inspectBox });
+      if (html) {
+        inspectBox.innerHTML = html;
+        inspectBox.className = "opt-inspect " + (idx === cfg.answer ? "is-ok" : idx === chosenIdx ? "is-bad" : "is-alt");
+        inspectBox.hidden = false;
+      }
+    };
+
     const choose = i => {
       if (done) return;
       done = true;
+      chosenIdx = i;
       const ok = i === cfg.answer;
-      J.$$(".opt", box).forEach((b, k) => { b.disabled = true; if (k === cfg.answer) b.classList.add("ok"); else if (k === i) b.classList.add("bad"); });
-      fb.hidden = false; fb.className = "fb " + (ok ? "ok" : "bad"); fb.innerHTML = cfg.feedback(ok);
-      cfg.onAnswer && cfg.onAnswer(ok, i);
+      const reviewable = typeof cfg.onInspect === "function";
+      J.$$(".opt", box).forEach((b, k) => {
+        if (k === cfg.answer) b.classList.add("ok");
+        else if (k === i) b.classList.add("bad");
+        if (Array.isArray(cfg.optionSubs) && cfg.optionSubs[k]) {
+          const sub = J.$(".opt-sub", b);
+          if (sub) { sub.innerHTML = cfg.optionSubs[k]; sub.hidden = false; }
+        }
+        if (reviewable) {
+          b.classList.add("reviewable");
+          b.setAttribute("aria-expanded", "false");
+          b.title = "點一下聽發音並查看詳細意思";
+          const cue = J.$(".opt-cue", b);
+          if (cue) cue.hidden = false;
+        } else {
+          b.disabled = true;
+        }
+      });
+      fb.hidden = false; fb.className = "fb " + (ok ? "ok" : "bad"); fb.innerHTML = cfg.feedback(ok, i);
+      cfg.onAnswer && cfg.onAnswer(ok, i, { box, fb, setInspect });
     };
-    J.$(".opts", box).addEventListener("click", e => { const b = e.target.closest(".opt"); if (b) choose(+b.dataset.i); });
-    return { choose, get done() { return done; } };
+
+    optsEl.addEventListener("click", e => {
+      const b = e.target.closest(".opt");
+      if (!b) return;
+      const idx = +b.dataset.i;
+      if (!done) choose(idx);
+      else if (typeof cfg.onInspect === "function") setInspect(idx);
+    });
+    inspectBox.addEventListener("click", e => {
+      if (e.target.closest("[data-close-inspect]")) setInspect(-1);
+    });
+    return { choose, inspect: setInspect, get done() { return done; } };
   };
 
   J.keys = (getQ, next) => document.addEventListener("keydown", e => {

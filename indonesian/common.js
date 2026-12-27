@@ -13,9 +13,13 @@
   J.zkey = z => String(z || "").replace(/（[^）]*）/g, "").replace(/[、；／].*$/, "").trim();
   J.key = w => String(typeof w === "string" ? w : w.e).trim().toLowerCase();
   J.today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-  J.EXAM_FINAL = "2026-12-24";
+  J.EXAM_FINAL = "2026-12-31";
+  J.FINAL_LABEL = "12/31期末考";
   J.TARGET_DATE = "2027-03-28";
   J.daysTo = iso => Math.ceil((new Date(iso + "T00:00:00") - new Date(J.today() + "T00:00:00")) / 864e5);
+  /* 12/31 期末考是否仍在有效期間（2026-12-31 當天含之前為 true；2027-01-01 起自動為 false，隱藏標籤並回歸各 CEFR 等級） */
+  J.isFinalActive = dateStr => (dateStr || J.today()) <= J.EXAM_FINAL;
+  J.isFinalWord = w => Array.isArray(w && w.exams) && w.exams.length > 0;
 
   /* 數字轉印尼語（0 ~ 1,000,000+） */
   const DIGITS = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan"];

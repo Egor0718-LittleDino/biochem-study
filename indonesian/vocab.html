@@ -51,7 +51,7 @@
 <body>
 <div class="wrap">
 <h1>單字練習</h1>
-<p class="lede">完整收錄 115-1 初級醫用印尼語 A1–B2 核心詞庫（含課堂筆記、旅遊課本 W14 與醫用擴充），附雙聲道神經語音、例句詳解與<b>詞綴詞族變化系統</b>。<br>
+<p class="lede">完整收錄 115-1 初級醫用印尼語 A1–B2 核心詞庫（含課堂筆記與醫用擴充，所有單字皆已依 CEFR 等級彙整），附雙聲道神經語音、例句詳解與<b>詞綴詞族變化系統</b>。<br>
 <b>七次複習：</b>第一次答對就算背過，之後第 1、2、3、7、14、21、30 天會出現在「今日複習」；到期答錯這次不算、隔天再考。完成 7 次移到「溫故知新」，不再主動出現。</p>
 
 <div class="mast-strip" id="mast-strip" aria-live="polite"></div>
@@ -151,11 +151,11 @@
   let lv = "all", wk = "all", wrongOnly = false, mode = "match";
   let aSubMode = "browse", aCat = "all";
 
-  /* hash: #a1 #a2 #b1 #b2 #all #final #notes #travel #medical #due #old #wrong #cloze #affixes #affixquiz #w1..#w16 */
+  /* hash: #a1 #a2 #b1 #b2 #all #notes #medical #due #old #wrong #cloze #affixes #affixquiz #w1..#w16 */
   const h = location.hash.slice(1).toLowerCase();
   if (/^(a1|a2|b1|b2)$/.test(h)) lv = h.toUpperCase();
-  else if (h === "final" || h === "d3" || h === "d24") lv = J.isFinalActive() ? "final" : "all";
-  else if (h === "notes" || h === "travel" || h === "medical" || h === "all") lv = h;
+  else if (h === "final" || h === "d3" || h === "d24" || h === "travel") lv = "all";
+  else if (h === "notes" || h === "medical" || h === "all") lv = h;
   else if (h === "due") { lv = "due"; mode = "cloze"; }
   else if (h === "old") lv = "old";
   else if (h === "cloze") { lv = "all"; mode = "cloze"; }
@@ -168,9 +168,7 @@
   function base() {
     if (lv === "due") return fromKeys(S.dueKeys());
     if (lv === "old") return fromKeys(S.gradKeys());
-    if (lv === "final") return J.isFinalActive() ? ALL.filter(J.isFinalWord) : ALL;
     if (lv === "notes") return ALL.filter(w => (w.fs || [w.f]).includes("c"));
-    if (lv === "travel") return ALL.filter(w => (w.fs || [w.f]).includes("w"));
     if (lv === "medical") return ALL.filter(w => (w.fs || [w.f]).includes("m") || w.cat === "醫療・健康");
     if (lv === "all") return ALL;
     return ALL.filter(w => w.l === lv);
@@ -191,8 +189,7 @@
     const c = S.counts();
     const scopeItems = [
       ["all", "全部"], ["A1", "A1"], ["A2", "A2"], ["B1", "B1"], ["B2", "B2"],
-      ...(J.isFinalActive() ? [["final", "12/31期末考"]] : []),
-      ["notes", "課堂筆記"], ["travel", "旅遊 W14"], ["medical", "醫用"],
+      ["notes", "課堂筆記"], ["medical", "醫用"],
       ["due", `今日複習 ${c.due}`], ["old", `溫故知新 ${c.grad}`]
     ];
     J.seg($("#lv"), scopeItems, lv, v => { lv = v; wk = "all"; renderScope(); restart(); });
@@ -286,10 +283,7 @@
 
   let vcards = [];
   const exOf = w => EX[w.e] || null;
-  function examTags(w) {
-    if (!J.isFinalActive() || !J.isFinalWord(w)) return "";
-    return `<span class="tag ex-final">${esc(J.FINAL_LABEL)}</span>`;
-  }
+  function examTags() { return ""; }
   function vcard(w) {
     const x = exOf(w);
     return `<div class="vc"><div class="hd">${J.mic(w.e, "念單字 " + w.e)}<span class="w" lang="id">${esc(w.e)}</span><span class="lv ${w.l}">${w.l}</span><span class="tag">${esc(w.pos)}</span>${examTags(w)}</div>

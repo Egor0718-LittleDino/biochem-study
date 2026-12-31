@@ -16,11 +16,6 @@
 .count .d{font:800 clamp(50px,11vw,80px)/1 var(--font-id);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .count .d small{font-size:.32em;font-weight:600;margin-left:6px;letter-spacing:0}
 .count p{margin:6px 0 0;opacity:.92;font-size:14px}
-.count .exam-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.count .exam-acts a{display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:0 13px;border-radius:10px;background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.42);color:var(--ai-ink);font:700 13.5px/1 var(--font-body);text-decoration:none;transition:background .15s,transform .12s}
-.count .exam-acts a:hover{background:rgba(255,255,255,.28);transform:translateY(-1px)}
-.count .exam-acts a.primary{background:var(--surface);color:var(--ai);border-color:var(--surface)}
-.tile.final-card{border:2px solid var(--ai);background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--ai-soft) 55%,var(--surface)))}
 .week{display:flex;flex-direction:column;gap:8px}
 .week h2{margin:0;font-size:1.05rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .week dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:15px}
@@ -61,10 +56,9 @@ a.tile:hover{border-color:var(--ai);transform:translateY(-2px)}
 <div class="wrap">
 <div class="hero">
   <div class="count">
-    <span class="k" id="cdk">距離 12/31 印尼語期末考</span>
+    <span class="k" id="cdk">16 週印尼語系統化目標倒數</span>
     <span class="d" id="days">—<small>天</small></span>
     <p id="cd">115-1 初級醫用印尼語・A1–B2 系統化學習與魚堡自動同步</p>
-    <div class="exam-acts" id="cd-acts" hidden></div>
   </div>
   <div class="card week" id="wk"><h2>本週任務</h2><p class="stat">載入中…</p></div>
 </div>
@@ -117,26 +111,14 @@ a.tile:hover{border-color:var(--ai);transform:translateY(-2px)}
   catch (e) { $("#wk").innerHTML = `<p class="stat">資料載入失敗，請重新整理頁面。</p>`; return; }
   J._vocabTotal = V.length;
 
-  const finalActive = J.isFinalActive();
-  const finalWords = V.filter(J.isFinalWord);
-  const dFinal = J.daysTo(M.exam_final || J.EXAM_FINAL);
-  if (finalActive) {
-    $("#cdk").textContent = "🎯 12/31 印尼語期末考倒數";
-    $("#days").innerHTML = dFinal === 0 ? `今天<small>考試加油！</small>` : `${dFinal}<small>天</small>`;
-    $("#cd").textContent = `已整合原 12/3 ＋ 12/24 全部必考範圍（${finalWords.length} 字・基本／數字時間／交通問路／生活），12/31 過後自動取消標籤並回歸對應 CEFR 等級。`;
-    const acts = $("#cd-acts");
-    acts.hidden = false;
-    acts.innerHTML = `<a class="primary" href="vocab.html#final">🎯 12/31期末考單字 (${finalWords.length})</a><a href="practice.html#final">🎧 期末考句型排序</a><a href="practice.html#wordlisten">🔊 期末考單字聽力</a>`;
-  } else {
-    const dTarget = Math.max(0, J.daysTo(M.target_date || J.TARGET_DATE));
-    $("#cdk").textContent = "16 週印尼語系統化目標倒數";
-    $("#days").innerHTML = `${dTarget}<small>天</small>`;
-    $("#cd").textContent = "12/31 期末考範圍已自動整合至對應 CEFR 等級（A1–B2），持續穩紮穩打完成全部詞彙與句型。";
-  }
+  const dTarget = Math.max(0, J.daysTo(M.target_date || J.TARGET_DATE));
+  $("#cdk").textContent = "16 週印尼語系統化目標倒數";
+  $("#days").innerHTML = `${dTarget}<small>天</small>`;
+  $("#cd").textContent = "全部詞彙與句型已整合至 A1–B2 分級，穩紮穩打完成詞綴、文法與醫用實戰。";
 
   const t = J.today();
   const now = W.find(w => w.s <= t && t <= w.e) || (t < W[0].s ? W[0] : W[W.length - 1]);
-  const tile = (href, nm, en, desc, meta, prog, cls) => `<a class="card tile${cls ? " " + cls : ""}" href="${href}"><div class="hd"><span class="nm">${nm}</span><span class="en">${en}</span></div><p>${desc}</p><div class="meta">${meta.map(m => `<span class="tag">${m}</span>`).join("")}</div>${prog != null ? `<div class="bar2"><i style="width:${prog}%"></i></div>` : ""}</a>`;
+  const tile = (href, nm, en, desc, meta, prog) => `<a class="card tile" href="${href}"><div class="hd"><span class="nm">${nm}</span><span class="en">${en}</span></div><p>${desc}</p><div class="meta">${meta.map(m => `<span class="tag">${m}</span>`).join("")}</div>${prog != null ? `<div class="bar2"><i style="width:${prog}%"></i></div>` : ""}</a>`;
 
   function renderAll() {
     const done = J.planDone(), wrong = Object.keys(J.wrong()).length, gwrong = Object.keys(J.gwrong()).length;
@@ -218,32 +200,18 @@ a.tile:hover{border-color:var(--ai);transform:translateY(-2px)}
       </div>`;
     }).join("");
 
-    const finalStats = finalActive ? J.vocabMasteryStats(finalWords) : null;
-    const finalTiles = finalActive ? [
-      tile(
-        "vocab.html#final",
-        "🎯 12/31 期末考",
-        "整合必考範圍",
-        `已合併原 12/3（基本・數字時間）＋ 12/24（交通問路・生活點餐）共 <b>${finalWords.length}</b> 字，全附雙聲道神經語音與 6 種測驗（12/31 後自動併入 A1–B1 等級）`,
-        ["12/31期末考", `已精熟 ${finalStats.grad}/${finalWords.length}`, "6 種模式"],
-        (finalStats.grad / Math.max(1, finalWords.length)) * 100,
-        "final-card"
-      )
-    ] : [];
-
     $("#tiles").innerHTML = [
-      ...finalTiles,
       tile("vocab.html#due", "今日複習", "單字 SRS", sc.due ? `今天有 <b>${sc.due}</b> 個單字到期（預設進入「例句填空」高強度主動回想）` : `今天沒有到期的單字${sc.tomorrow ? `，明天 ${sc.tomorrow} 個` : ""}。第一次答對會自動排進來`, [`複習中 ${sc.learning}`, "1・2・3・7・14・21・30 天"]),
       tile("vocab.html#old", "溫故知新", "已完成 7 次", "完成 7 次複習的單字與文法放在這裡，不再主動跳出，想回顧或重排再點進來", [`單字 ${sc.grad}`, `文法 ${gsc.grad}`]),
+      tile("vocab.html#a1", "A1–B2 分級單字", "全詞庫 " + M.vocab_total + " 字", "所有詞彙已完整彙整至 CEFR 分級（含連連看、中文選印尼語、例句填空、聽音選字、單字表）", [`A1 ${M.vocab.A1}`, `A2 ${M.vocab.A2}`, `B1 ${M.vocab.B1}`, `B2 ${M.vocab.B2}`]),
       tile("vocab.html#affixes", "詞綴變化大全", "meN-・ber-・di-・ke-...-an", "解析 24 組核心詞根與 K-T-S-P 鼻音脫落、被動語態與醫用抽象名詞，含專屬詞綴測驗", ["24 組詞族", "詞綴測驗"]),
       tile("vocab.html#notes", "課堂筆記", "手寫整理", "課堂手寫筆記的問候自介、日常動詞、休閒活動、顏色物品與醫療科系單字", [(M.notes || 177) + " 字", "個人專屬"]),
       tile("vocab.html#medical", "醫用印尼語擴充", "看診・症狀・用藥", "發燒、咳嗽、過敏、腹瀉、急診室、處方箋與「一天三次／飯後服藥」醫用詞庫", [(M.medical || 36) + " 字", "醫用專題"]),
-      tile("vocab.html#a1", "A1–B2 分級單字", "全詞庫 " + M.vocab_total + " 字", "依 CEFR 分級瀏覽與測驗（連連看、中文選印尼語、例句填空、聽音選字、單字表）", [`A1 ${M.vocab.A1}`, `A2 ${M.vocab.A2}`, `B1–B2 ${M.vocab.B1 + M.vocab.B2}`]),
-      tile(gsc.due ? "grammar.html#due" : "grammar.html", "文法與易混辨析", "A1–B2・七次 SRS", gsc.due ? `今天有 <b>${gsc.due}</b> 條文法到期！速記、句型填空、配對與 16 組易混辨析` : "DM 律、tidak/bukan、kami/kita、詞綴語態、醫用問診與 16 組易混辨析，全面納入七次 SRS", [totalGram + " 條文法", M.cloze + " 填空", M.contrast + " 辨析"]),
-      tile("practice.html#match", "句子連連看", "5 大單元＋自動拆字", "基本句型、數字時間（含對印尼語回答模式）、交通問路、生活與旅遊課本 W14，連對自動拆解單字", ["111 句", "雙向問答"]),
+      tile(gsc.due ? "grammar.html#due" : "grammar.html", "文法與易混辨析", "A1–B2・七次 SRS", gsc.due ? `今天有 <b>${gsc.due}</b> 條文法到期！速記投影片、句型填空、配對與 16 組易混辨析` : "DM 律、tidak/bukan、kami/kita、詞綴語態、醫用問診與 16 組易混辨析，全面納入七次 SRS", [totalGram + " 條文法", M.cloze + " 填空", M.contrast + " 辨析"]),
+      tile("practice.html#match", "句子連連看", "5 大單元＋自動拆字", "A1 基本句型與數字時間（含對印尼語回答模式）、A2 交通問路、生活與情境會話，連對自動拆解單字", ["111 句", "雙向問答"]),
       tile("practice.html#order", "句型排序特訓", "LCS 智慧容錯", "看中文拖曳或點擊字卡排成印尼語，錯 1 處黃框補救機會、內含干擾詞與完整單字解析", [M.sentences + " 句", "拖曳對調"]),
       tile("practice.html#listen", "聽力特訓", "數字 1–百萬＋單字", "使用預錄印尼語神經語音自動組裝 1–1,000,000 數字聽力與單字聽辨，支援慢速重聽", ["神經語音", "慢速重聽"]),
-      tile("plan.html", "讀書計畫", M.weeks + " 週", "16 週完整節奏：期中期末衝刺 → 旅遊課本 → 詞綴系統 → 醫用實戰，跨裝置同步打勾", [`已完成 ${nd}/${M.weeks} 週`], nd / M.weeks * 100)
+      tile("plan.html", "讀書計畫", M.weeks + " 週", "16 週完整節奏：A1 基礎 → A2 生活與情境會話 → 詞綴系統 → B1–B2 醫用實戰，跨裝置同步打勾", [`已完成 ${nd}/${M.weeks} 週`], nd / M.weeks * 100)
     ].join("");
   }
   window.addEventListener("indo-cloud-sync", renderAll);

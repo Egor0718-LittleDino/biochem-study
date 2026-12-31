@@ -207,12 +207,9 @@
   }
 
   function renderMatchControls() {
-    const showFinal = J.isFinalActive();
     $("#units").innerHTML = U.map((x, i) => {
       const allDone = [...Array(nG(i)).keys()].every(k => doneGroups[gkey(i, "zh", k)]);
-      const badge = showFinal && x.date
-        ? ` <span class="tag ex-final" style="margin-left:3px">${esc(J.FINAL_LABEL)}</span>`
-        : (!showFinal && x.l ? ` <span class="lv ${x.l}" style="margin-left:3px">${esc(x.l)}</span>` : "");
+      const badge = x.l ? ` <span class="lv ${x.l}" style="margin-left:3px">${esc(x.l)}</span>` : "";
       return `<button type="button" data-u="${i}" aria-pressed="${i === u}" class="${allDone ? "done" : ""}">${esc(x.name)}${badge}<i class="d"></i></button>`;
     }).join("");
     $("#mbar").hidden = !U[u].ans;
@@ -284,25 +281,24 @@
 
   /* ---------- 2. 句型排序（保留完整 LCS 黃框補救＆拖曳對調） ---------- */
   const OD = SENTS.order;
-  const EXAM = SENTS.exams || {};
   const SCOPE_LV = SENTS.scopeLevels || { b: "A1", n: "A1", t: "A2", l: "A2", c: "A1–A2", w: "A2" };
   const PROPER = new Set(["taiwan", "indonesia", "bandung", "november", "desember", "senin", "ac", "pak", "bu", "ibu", "budi", "matahari"]);
   const otok = s => s.replace(/[?.!,]/g, " ").split(/\s+/).filter(Boolean);
   const oshow = w => PROPER.has(w.toLowerCase()) ? (w.toLowerCase() === "ac" ? "AC" : w) : w.toLowerCase();
-  let ostart = 0, osc = ((h === "final" || h === "d3" || h === "d24") && J.isFinalActive()) ? "final" : "all", oqueue = [], ocur = null, odone = 0, ototal = 0, ofirst = 0, omissed = [], ostate = "play";
-  const oin = (q, sc) => sc === "all" || sc === q[0] || (sc === "final" && !!EXAM[q[0]]) || (sc === "lv:A1" && SCOPE_LV[q[0]] === "A1") || (sc === "lv:A2" && SCOPE_LV[q[0]] === "A2");
+  let ostart = 0, osc = "all", oqueue = [], ocur = null, odone = 0, ototal = 0, ofirst = 0, omissed = [], ostate = "play";
+  const oin = (q, sc) => sc === "all" || sc === q[0] || (sc === "lv:A1" && SCOPE_LV[q[0]] === "A1") || (sc === "lv:A2" && SCOPE_LV[q[0]] === "A2");
 
   (function buildOrderSelect() {
-    const showFinal = J.isFinalActive();
     const opts = [
       ["all", `全部句子（${OD.length} 句）`],
-      ...(showFinal ? [["final", `${J.FINAL_LABEL}範圍（整合基本・數字時間・交通・生活）`]] : [["lv:A1", "A1 基礎句型（基本＋數字時間）"], ["lv:A2", "A2 生活句型（交通＋生活＋旅遊）"]]),
-      ["b", `基本句型・${showFinal ? J.FINAL_LABEL : "A1"}`],
-      ["n", `數字時間・${showFinal ? J.FINAL_LABEL : "A1"}`],
-      ["t", `交通問路・${showFinal ? J.FINAL_LABEL : "A2"}`],
-      ["l", `生活・${showFinal ? J.FINAL_LABEL : "A2"}`],
-      ["c", "課堂筆記問答"],
-      ["w", "旅遊課本 W14"]
+      ["lv:A1", "A1 基礎句型（基本＋數字時間）"],
+      ["lv:A2", "A2 進階句型（交通＋生活＋情境會話）"],
+      ["b", "基本句型・A1"],
+      ["n", "數字時間・A1"],
+      ["t", "交通問路・A2"],
+      ["l", "生活・A2"],
+      ["w", "情境會話・A2"],
+      ["c", "課堂筆記問答"]
     ];
     $("#osel").innerHTML = opts.map(([v, lb]) => `<option value="${v}"${v === osc ? " selected" : ""}>${esc(lb)}</option>`).join("");
   })();
@@ -326,10 +322,8 @@
     ocur.tiles = shuffle([...toks, ...others.slice(0, nd)]).map((w, i) => ({ w, i, used: false }));
     ocur.ans = [];
     const scopeName = SENTS.scopes[q[0]] || q[0];
-    const examChip = J.isFinalActive() && EXAM[q[0]]
-      ? `<span class="tag ex-final">${esc(J.FINAL_LABEL)}</span>`
-      : (!J.isFinalActive() && SCOPE_LV[q[0]] ? `<span class="tag">${esc(SCOPE_LV[q[0]])}</span>` : "");
-    $("#otag").innerHTML = `<span>${esc(scopeName)}</span>${q[4] ? `<span class="tag">示範句</span>` : ""}${ocur.retry ? `<span class="tag bad">再練一次</span>` : ""}${examChip}`;
+    const lvChip = SCOPE_LV[q[0]] ? `<span class="tag">${esc(SCOPE_LV[q[0]])}</span>` : "";
+    $("#otag").innerHTML = `<span>${esc(scopeName)}</span>${q[4] ? `<span class="tag">示範句</span>` : ""}${ocur.retry ? `<span class="tag bad">再練一次</span>` : ""}${lvChip}`;
     $("#ozh").textContent = q[1];
     $("#ofb").className = "ofb"; $("#ofb").innerHTML = "";
     ostate = "play";
@@ -508,7 +502,6 @@
     ].map(([k, v]) => `<option value="${k}" ${k === lwLv ? "selected" : ""}>${v}</option>`).join("");
     $("#lwsc").innerHTML = [
       ["all", "全部範圍"],
-      ...(J.isFinalActive() ? [["final", `${J.FINAL_LABEL}範圍`]] : []),
       ...Object.entries(SENTS.scopes).map(([k, v]) => [k, v])
     ].map(([k, v]) => `<option value="${k}" ${k === lwSc ? "selected" : ""}>${v}</option>`).join("");
   }
@@ -520,7 +513,6 @@
       else if (lwLv === "wrong") { if (!wb[J.key(w)]) return false; }
       else if (lwLv !== "all" && w.l !== lwLv) return false;
       if (lwLv !== "due" && S && S.isGrad(J.key(w))) return false;
-      if (lwSc === "final") return J.isFinalActive() ? J.isFinalWord(w) : true;
       if (lwSc !== "all") return (w.fs || [w.f]).includes(lwSc);
       return true;
     });

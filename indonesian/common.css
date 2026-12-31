@@ -79,9 +79,6 @@ label.chk input{width:20px;height:20px;accent-color:var(--ai)}
 .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
 .tag.fix{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
 .tag.bad{color:var(--bad);border-color:var(--bad)}
-.tag.ex3{color:#fff;background:var(--ai);border-color:var(--ai)}
-.tag.ex24{color:#fff;background:var(--ok);border-color:var(--ok)}
-.tag.ex-final{color:var(--ai-ink);background:var(--ai);border-color:var(--ai);font-weight:700}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
 .stat{color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}

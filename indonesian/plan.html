@@ -49,9 +49,9 @@
   let W; try { W = await J.data("plan"); } catch (e) { $("#lede").textContent = "資料載入失敗，請重新整理頁面。"; return; }
   const t = J.today(), now = W.find(w => w.s <= t && t <= w.e), first = W[0];
   const phases = [...new Set(W.map(w => w.ph))];
-  const dFinal = J.daysTo(J.EXAM_FINAL);
+  const dTarget = Math.max(0, J.daysTo(J.TARGET_DATE));
   $("#lede").innerHTML = now
-    ? `今天是第 <b>${now.n}</b> 週（${now.s.slice(5)}–${now.e.slice(5)}）${J.isFinalActive() ? `，距離 <b>12/31 期末考</b>還有 <b>${Math.max(0, dFinal)}</b> 天` : ""}。`
+    ? `今天是第 <b>${now.n}</b> 週（${now.s.slice(5)}–${now.e.slice(5)}），距離 16 週完課目標還有 <b>${dTarget}</b> 天。`
     : t < first.s ? `計畫從 ${first.s} 開始，還有 ${J.daysTo(first.s)} 天。` : "16 週計畫已完成，可隨時回顧任一週內容！";
 
   function render() {
